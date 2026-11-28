@@ -20,7 +20,8 @@ The package lets you
    computed metric values with those reported in the paper,
 4. rerun the overhead measurement on growing models,
 5. recompute the redundancy analysis from the reported metric values, and
-6. inspect the questionnaire and the anonymised responses of the user study.
+6. inspect the questionnaire and the anonymised responses of the user study, and
+7. rerun the study in which language models estimate the metric values.
 
 ## Contents
 
@@ -33,6 +34,7 @@ The package lets you
 | `results/` | Metric values, change type counts, and overhead measurements (per scenario and for growing models) reported in the paper |
 | `analysis/redundancy.py` | Script that recomputes the Spearman correlations of the redundancy analysis |
 | `user-study/` | Questionnaire and anonymised responses of the user study |
+| `llm-study/` | Prompts, protocol, scripts, and replies of the study in which language models estimate the metric values |
 | `build.sh` | Builds everything and runs the functional tests and the case study |
 
 ### Where to find the metrics
@@ -200,6 +202,24 @@ candidate pair of the redundancy analysis. It needs no additional packages.
 
 Participants are identified as R1–R4. Empty cells are questions a participant did not answer.
 Free-text answers are not included.
+
+## LLM estimation study
+
+In `llm-study/`, three locally hosted language models receive the task of round 2 of the user
+study: estimating the metric values of scenario S7, and additionally of S8, from the models
+and the consistency preservation rules alone.
+
+| File | Content |
+| --- | --- |
+| `llm-study/PROTOCOL.md` | Design and procedure of the study |
+| `llm-study/MODELS.md` | The three models and how to access them |
+| `llm-study/prompts/` | The four prompts (S7 and S8, zero-shot and few-shot) |
+| `llm-study/build_prompts.py` | Generates the prompts from the rule files of the case study |
+| `llm-study/run_study.py` | Sends the prompts to an OpenAI-compatible API and stores the replies |
+| `llm-study/responses/<model>/` | One reply per run, with the complete API response |
+| `llm-study/ground-truth.json` | Measured metric values of S7 and S8 |
+| `llm-study/score.py` | Compares the replies with the measured values and writes `results.csv` |
+| `llm-study/make_paper_table.py` | Aggregates `results.csv` into the table of the paper (`summary.csv`, `summary.tex`) |
 
 ## Notes
 
