@@ -1,0 +1,29 @@
+import java.io.File;
+
+import "http://vitruv.tools/methodologisttemplate/brakesystem" as brakesystem
+import "http://vitruv.tools/methodologisttemplate/requirements" as requirements
+
+reactions: brakesystem2requirements
+in reaction to changes in brakesystem
+execute actions in requirements
+
+// every Brakesystem has one RequirementsSpecification; it is created together with the
+// Brakesystem and persisted next to it, so that requirements can refer to the brake system
+// they constrain.
+reaction BrakesystemInsertedAsRootForRequirements {
+	after element brakesystem::Brakesystem inserted as root
+	call createAndRegisterRequirementsSpecification(newValue)
+}
+
+routine createAndRegisterRequirementsSpecification(brakesystem::Brakesystem system) {
+	match {
+		require absence of requirements::RequirementsSpecification corresponding to system
+	}
+	create {
+		val specification = new requirements::RequirementsSpecification
+	}
+	update {
+		persistProjectRelative(system, specification, new File("").toString() + "example.requirements")
+		addCorrespondenceBetween(system, specification)
+	}
+}

@@ -22,7 +22,7 @@ run Vitruv -pl vsum test \
   -Dtest='BasicMetricsTest,MergeAttemptsMetricsTest,MergeConflictMetricsTest,PropagationBehaviourMetricsTest,ConsistencyOutcomeMetricsTests'
 
 run Vitruv-Metrics-Testing/casestudy -pl vsum -am test \
-  -Dtest=BrakeCaseStudyIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false
+  -Dtest='BrakeCaseStudyIntegrationTest,RequirementsChainScenarioTest' -Dsurefire.failIfNoSpecifiedTests=false
 
 echo
 echo "All functional tests and case study scenarios passed."

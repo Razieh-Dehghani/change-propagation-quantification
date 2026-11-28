@@ -12,7 +12,7 @@ from pathlib import Path
 
 VALUES = Path(__file__).resolve().parent.parent / "results" / "metric-values.csv"
 
-# Candidate pairs of the paper. Propagation metrics are compared over the ten
+# Candidate pairs of the paper. Propagation metrics are compared over the eleven
 # propagation runs (all columns except S4), merge metrics over the six merge attempts.
 PAIRS = [
     ("FCS", "ECS"),

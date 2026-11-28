@@ -25,6 +25,7 @@ import tools.vitruv.change.interaction.InteractionResultProvider;
 import tools.vitruv.change.interaction.UserInteractionOptions;
 import tools.vitruv.change.propagation.ChangePropagationMode;
 import tools.vitruv.change.propagation.ChangePropagationObservableRegistry;
+import tools.vitruv.change.propagation.ChangePropagationSpecification;
 import tools.vitruv.framework.views.CommittableView;
 import tools.vitruv.framework.views.ViewTypeFactory;
 import tools.vitruv.framework.vsum.VirtualModelBuilder;
@@ -98,9 +99,7 @@ abstract class AbstractBrakeCaseStudyTest {
         rawModel = new VirtualModelBuilder()
                 .withStorageFolder(tempDir)
                 .withUserInteractorForResultProvider(createNonInteractiveProvider())
-                .withChangePropagationSpecifications(
-                        new Brakesystem2cadChangePropagationSpecification(),
-                        new Cad2brakesystemChangePropagationSpecification())
+                .withChangePropagationSpecifications(changePropagationSpecifications())
                 .buildAndInitialize();
         rawModel.setChangePropagationMode(ChangePropagationMode.TRANSITIVE_CYCLIC);
 
@@ -214,6 +213,16 @@ abstract class AbstractBrakeCaseStudyTest {
                 vsum.getUuidResolver().loadFromUri(uri);
             }
         };
+    }
+
+    /**
+     * The consistency preservation rules of the V-SUM under test. S1-S7 use the two models of
+     * the case study (brake system and CAD); subclasses may add further models.
+     */
+    protected List<ChangePropagationSpecification> changePropagationSpecifications() {
+        return List.of(
+                new Brakesystem2cadChangePropagationSpecification(),
+                new Cad2brakesystemChangePropagationSpecification());
     }
 
     @AfterEach

@@ -38,4 +38,12 @@
             genModel="src/main/ecore/cad.genmodel"/>
    </extension>
 
+   <extension point="org.eclipse.emf.ecore.generated_package">
+      <!-- @generated requirements -->
+      <package
+            uri="http://vitruv.tools/methodologisttemplate/requirements"
+            class="requirements.RequirementsPackage"
+            genModel="src/main/ecore/requirements.genmodel"/>
+   </extension>
+
 </plugin>

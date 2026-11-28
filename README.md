@@ -16,10 +16,11 @@ The package lets you
 
 1. inspect the implementation of the metrics,
 2. rerun the functional tests of the metrics,
-3. rerun the seven case study scenarios (S1–S7) on the brake system / CAD example and compare
-   the computed metric values with those reported in the paper,
-4. recompute the redundancy analysis from the reported metric values, and
-5. inspect the questionnaire and the anonymised responses of the user study.
+3. rerun the eight case study scenarios (S1–S8) on the brake system example and compare the
+   computed metric values with those reported in the paper,
+4. rerun the overhead measurement on growing models,
+5. recompute the redundancy analysis from the reported metric values, and
+6. inspect the questionnaire and the anonymised responses of the user study.
 
 ## Contents
 
@@ -28,8 +29,8 @@ The package lets you
 | `Vitruv/` | Vitruvius core framework (including its branching and versioning layer), extended by the metrics package |
 | `Vitruv-Change/` | Change metamodel and change propagation of Vitruvius, in the version the extension was built against |
 | `Vitruv-DSLs/` | Reactions language used to specify the consistency preservation rules, and the VitruvOCL adapter for consistency constraints |
-| `Vitruv-Metrics-Testing/casestudy/` | Brake system / CAD case study: metamodels, consistency preservation rules, and scenario tests |
-| `results/` | Metric values, change type counts, and overhead measurements reported in the paper |
+| `Vitruv-Metrics-Testing/casestudy/` | Case study on brake system, CAD, and requirements models: metamodels, consistency preservation rules, scenario tests, and the overhead measurement |
+| `results/` | Metric values, change type counts, and overhead measurements (per scenario and for growing models) reported in the paper |
 | `analysis/redundancy.py` | Script that recomputes the Spearman correlations of the redundancy analysis |
 | `user-study/` | Questionnaire and anonymised responses of the user study |
 | `build.sh` | Builds everything and runs the functional tests and the case study |
@@ -117,11 +118,13 @@ The five test classes, one per metric category, are located in
 
 ```bash
 cd Vitruv-Metrics-Testing/casestudy
-./mvnw -nsu -pl vsum -am test -Dtest=BrakeCaseStudyIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false
+./mvnw -nsu -pl vsum -am test \
+  -Dtest='BrakeCaseStudyIntegrationTest,RequirementsChainScenarioTest' -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
 `BrakeCaseStudyIntegrationTest` (in `vsum/src/test/java/tools/vitruv/methodologisttemplate/vsum/`)
-contains one test per scenario (7 tests). Each test performs the scenario on a fresh V-SUM, asserts the
+contains one test for each of the scenarios S1–S7, and `RequirementsChainScenarioTest` contains
+S8 (8 tests in total). Each test performs the scenario on a fresh V-SUM, asserts the
 expected metric values, and prints the collected metric results and the measured overhead
 to the console.
 
@@ -134,17 +137,34 @@ to the console.
 | S5 | Merge two branches that change independent attributes |
 | S6 | Merge two branches that change the same disk diameter to different values |
 | S7 | Merge two branches with structural changes, non-conflicting edits of the same element, and one genuine conflict |
+| S8 | Raise the minimum disk diameter in a requirements model; the change propagates in two steps, from the requirement to two brake disks and from each disk to the CAD model |
 
 The parts of the case study:
 
-- Metamodels: `model/src/main/ecore/brakesystem.ecore` and `cad.ecore`
+- Metamodels: `model/src/main/ecore/brakesystem.ecore`, `cad.ecore`, and `requirements.ecore`
+  (the requirements model is part of the V-SUM in S8 only)
 - Consistency preservation rules:
   `consistency/src/main/reactions/tools/vitruv/branching/test/consistency/brakesystem2cad.reactions`
-  and `cad2brakesystem.reactions`
+  and `cad2brakesystem.reactions`; for S8 additionally `brakesystem2requirements.reactions` and
+  `requirements2brakesystem.reactions`
 - Initial model state, the consistency constraints, and helper operations:
   `AbstractBrakeCaseStudyTest`
 - Overhead measurement:
   `vsum/src/main/java/tools/vitruv/methodologisttemplate/vsum/metrics/PropagationOverheadCalculation.java`
+
+### 4. Run the overhead measurement on growing models (EQ4)
+
+```bash
+cd Vitruv-Metrics-Testing/casestudy
+./mvnw -nsu -pl vsum -am test -Dtest=OverheadScalingTest -Dsurefire.failIfNoSpecifiedTests=false | grep SCALING
+```
+
+`OverheadScalingTest` extends the brake system to 1, 10, 100, and 1,000 brake disks and
+measures the overhead of metric collection for a change of one disk diameter (`single`) and
+for a change of all disk diameters in one commit (`bulk`). Each configuration is measured ten
+times after ten warm-up runs. The test prints one CSV line per configuration with the mean
+propagation time, the mean overhead, and the mean relative overhead with and without the
+consistency outcome metrics. This measurement is not part of `build.sh`.
 
 ## Reported data
 
@@ -153,10 +173,12 @@ The parts of the case study:
 | `results/metric-values.csv` | Metric values per scenario (Table 2 of the paper). Empty cells mean that the metric does not apply to the scenario |
 | `results/change-type-counts.csv` | Change Type Count (CTC) per scenario |
 | `results/overhead.csv` | Mean relative overhead of metric collection per scenario over ten runs (Table 4) |
+| `results/overhead-scaling.csv` | Overhead for growing models (Table 5): means over three executions of `OverheadScalingTest` |
 
 Merge Frequency (MF) is not listed because it depends on the time of day at which the scenario
 runs. The overhead depends on the machine; expect the absolute numbers of a rerun to differ
-from the reported ones.
+from the reported ones. `overhead.csv` and `overhead-scaling.csv` were measured on different
+machines.
 
 ### Redundancy analysis (EQ3)
 

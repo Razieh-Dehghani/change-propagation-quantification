@@ -1,0 +1,28 @@
+import "http://vitruv.tools/methodologisttemplate/requirements" as requirements
+import "http://vitruv.tools/methodologisttemplate/brakesystem" as brakesystem
+
+reactions: requirements2brakesystem
+in reaction to changes in requirements
+execute actions in brakesystem
+
+// a MinDiskDiameterRequirement constrains every BrakeDisk of the brake system: when the required
+// minimum changes, each disk that is smaller than the minimum is enlarged to it. One change of
+// the requirement can therefore update several disks (one-to-many), and every such update is in
+// turn propagated to the CAD model by the brakesystem2cad reactions (a second propagation step).
+reaction MinDiskDiameterChanged {
+	after attribute replaced at requirements::MinDiskDiameterRequirement[minDiameterInMM]
+	call enforceMinDiskDiameter(affectedEObject)
+}
+
+routine enforceMinDiskDiameter(requirements::MinDiskDiameterRequirement requirement) {
+	match {
+		val system = retrieve brakesystem::Brakesystem corresponding to requirement.eContainer
+	}
+	update {
+		for (disk : system.brakeComponents.filter(brakesystem.BrakeDisk)) {
+			if (disk.diameterInMM < requirement.minDiameterInMM) {
+				disk.diameterInMM = requirement.minDiameterInMM
+			}
+		}
+	}
+}
