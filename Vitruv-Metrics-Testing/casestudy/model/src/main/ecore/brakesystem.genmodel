@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<genmodel:GenModel xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" xmlns:genmodel="http://www.eclipse.org/emf/2002/GenModel"
+    modelDirectory="/tools.vitruv.methodologisttemplate.model/target/generated-sources/ecore"
+    creationIcons="false" modelPluginID="tools.vitruv.methodologisttemplate.model"
+    modelName="Brakesystem" rootExtendsClass="org.eclipse.emf.ecore.impl.MinimalEObjectImpl$Container"
+    codeFormatting="true" importerID="org.eclipse.emf.importer.ecore" complianceLevel="17.0"
+    copyrightFields="false" operationReflection="true" importOrganizing="true">
+  <foreignModel>brakesystem.ecore</foreignModel>
+  <testsDirectory xsi:nil="true"/>
+  <genPackages prefix="Brakesystem" disposableProviderFactory="true" ecorePackage="brakesystem.ecore#/">
+    <genClasses ecoreClass="brakesystem.ecore#//Brakesystem">
+      <genFeatures property="None" children="true" createChild="true" ecoreFeature="ecore:EReference brakesystem.ecore#//Brakesystem/brakeComponents"/>
+    </genClasses>
+    <genClasses ecoreClass="brakesystem.ecore#//BrakeComponent">
+      <genFeatures createChild="false" ecoreFeature="ecore:EAttribute brakesystem.ecore#//BrakeComponent/id"/>
+    </genClasses>
+    <genClasses ecoreClass="brakesystem.ecore#//BrakeDisk">
+      <genFeatures createChild="false" ecoreFeature="ecore:EAttribute brakesystem.ecore#//BrakeDisk/diameterInMM"/>
+      <genFeatures createChild="false" ecoreFeature="ecore:EAttribute brakesystem.ecore#//BrakeDisk/brakeDiskThicknessInMM"/>
+      <genFeatures createChild="false" ecoreFeature="ecore:EAttribute brakesystem.ecore#//BrakeDisk/ventilated"/>
+    </genClasses>
+    <genClasses ecoreClass="brakesystem.ecore#//ABSSensor">
+      <genFeatures createChild="false" ecoreFeature="ecore:EAttribute brakesystem.ecore#//ABSSensor/lengthInMM"/>
+      <genFeatures createChild="false" ecoreFeature="ecore:EAttribute brakesystem.ecore#//ABSSensor/numberOfPins"/>
+    </genClasses>
+    <genClasses ecoreClass="brakesystem.ecore#//BrakeCaliper">
+      <genFeatures createChild="false" ecoreFeature="ecore:EAttribute brakesystem.ecore#//BrakeCaliper/pistonDiameterInMM"/>
+      <genFeatures createChild="false" ecoreFeature="ecore:EAttribute brakesystem.ecore#//BrakeCaliper/type"/>
+    </genClasses>
+  </genPackages>
+</genmodel:GenModel>

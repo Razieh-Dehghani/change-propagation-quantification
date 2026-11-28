@@ -1,0 +1,273 @@
+
+import java.io.File;
+
+import "http://vitruv.tools/methodologisttemplate/brakesystem" as brakesystem
+import "http://sdq.ipd.kit.edu/metamodels/cad" as cad
+
+reactions: brakesystem2cad
+in reaction to changes in brakesystem
+execute actions in cad
+
+// the Brakesystem is the root element of the brakesystem model; a corresponding CAD_Model
+// is created as the root of the cad model and persisted next to it.
+reaction BrakesystemInsertedAsRoot {
+	after element brakesystem::Brakesystem inserted as root
+	call createAndRegisterCadModel(newValue)
+}
+
+routine createAndRegisterCadModel(brakesystem::Brakesystem system) {
+	match {
+		require absence of cad::CAD_Model corresponding to system
+	}
+	create {
+		val cadModel = new cad::CAD_Model
+	}
+	update {
+		persistProjectRelative(system, cadModel, new File("").toString() + "example.cad")
+		addCorrespondenceBetween(system, cadModel)
+	}
+}
+
+// ---- BRAKEDISK ----
+// a BrakeDisk is mapped to a Namespace holding its numeric parameters in the CAD model.
+reaction BrakeDiskInsertedIntoBrakesystem {
+	after element brakesystem::BrakeDisk inserted in brakesystem::Brakesystem[brakeComponents]
+	call createDiskNamespace(affectedEObject, newValue)
+}
+
+routine createDiskNamespace(brakesystem::Brakesystem system, brakesystem::BrakeDisk disk) {
+	match {
+		require absence of cad::Namespace corresponding to disk
+		val cadModel = retrieve cad::CAD_Model corresponding to system
+	}
+	create {
+		val namespace = new cad::Namespace
+		val diameter = new cad::NumericParameter
+		val thickness = new cad::NumericParameter
+		val ventilated = new cad::BooleanParameter
+	}
+	update {
+		namespace.id = disk.id
+		diameter.name = "Diameter"
+		diameter.value = disk.diameterInMM
+		thickness.name = "Brake Disk Thickness"
+		thickness.value = disk.brakeDiskThicknessInMM
+		ventilated.name = "Ventilated"
+		ventilated.value = disk.ventilated
+		namespace.parameters.add(diameter)
+		namespace.parameters.add(thickness)
+		namespace.parameters.add(ventilated)
+		cadModel.namespaces.add(namespace)
+		addCorrespondenceBetween(disk, namespace)
+	}
+}
+
+reaction DiskDiameterChanged {
+	after attribute replaced at brakesystem::BrakeDisk[diameterInMM]
+	call updateDiskDiameter(affectedEObject)
+}
+
+routine updateDiskDiameter(brakesystem::BrakeDisk disk) {
+	match {
+		val namespace = retrieve cad::Namespace corresponding to disk
+	}
+	update {
+		val diameter = namespace.parameters.filter(edu.kit.ipd.sdq.metamodels.cad.NumericParameter).findFirst[name == "Diameter"]
+		diameter.value = disk.diameterInMM
+	}
+}
+
+reaction DiskThicknessChanged {
+	after attribute replaced at brakesystem::BrakeDisk[brakeDiskThicknessInMM]
+	call updateDiskThickness(affectedEObject)
+}
+
+routine updateDiskThickness(brakesystem::BrakeDisk disk) {
+	match {
+		val namespace = retrieve cad::Namespace corresponding to disk
+	}
+	update {
+		val thickness = namespace.parameters.filter(edu.kit.ipd.sdq.metamodels.cad.NumericParameter).findFirst[name == "Brake Disk Thickness"]
+		thickness.value = disk.brakeDiskThicknessInMM
+	}
+}
+
+reaction DiskVentilatedChanged {
+	after attribute replaced at brakesystem::BrakeDisk[ventilated]
+	call updateDiskVentilated(affectedEObject)
+}
+
+routine updateDiskVentilated(brakesystem::BrakeDisk disk) {
+	match {
+		val namespace = retrieve cad::Namespace corresponding to disk
+	}
+	update {
+		val ventilated = namespace.parameters.filter(edu.kit.ipd.sdq.metamodels.cad.BooleanParameter).findFirst[name == "Ventilated"]
+		ventilated.value = disk.ventilated
+	}
+}
+
+reaction BrakeDiskDeleted {
+	after element brakesystem::BrakeDisk deleted
+	call deleteDiskNamespace(affectedEObject)
+}
+
+routine deleteDiskNamespace(brakesystem::BrakeDisk disk) {
+	match {
+		val namespace = retrieve cad::Namespace corresponding to disk
+	}
+	update {
+		removeObject(namespace)
+		removeCorrespondenceBetween(disk, namespace)
+	}
+}
+
+// ---- ABSSENSOR ----
+// an ABSSensor is mapped to a Namespace holding its numeric parameters in the CAD model.
+reaction ABSSensorInsertedIntoBrakesystem {
+	after element brakesystem::ABSSensor inserted in brakesystem::Brakesystem[brakeComponents]
+	call createSensorNamespace(affectedEObject, newValue)
+}
+
+routine createSensorNamespace(brakesystem::Brakesystem system, brakesystem::ABSSensor sensor) {
+	match {
+		require absence of cad::Namespace corresponding to sensor
+		val cadModel = retrieve cad::CAD_Model corresponding to system
+	}
+	create {
+		val namespace = new cad::Namespace
+		val length = new cad::NumericParameter
+		val numberOfPins = new cad::NumericParameter
+	}
+	update {
+		namespace.id = sensor.id
+		length.name = "Sensor Length"
+		length.value = sensor.lengthInMM
+		numberOfPins.name = "Number Of Pins"
+		numberOfPins.value = sensor.numberOfPins
+		namespace.parameters.add(length)
+		namespace.parameters.add(numberOfPins)
+		cadModel.namespaces.add(namespace)
+		addCorrespondenceBetween(sensor, namespace)
+	}
+}
+
+reaction SensorLengthChanged {
+	after attribute replaced at brakesystem::ABSSensor[lengthInMM]
+	call updateSensorLength(affectedEObject)
+}
+
+routine updateSensorLength(brakesystem::ABSSensor sensor) {
+	match {
+		val namespace = retrieve cad::Namespace corresponding to sensor
+	}
+	update {
+		val length = namespace.parameters.filter(edu.kit.ipd.sdq.metamodels.cad.NumericParameter).findFirst[name == "Sensor Length"]
+		length.value = sensor.lengthInMM
+	}
+}
+
+reaction SensorNumberOfPinsChanged {
+	after attribute replaced at brakesystem::ABSSensor[numberOfPins]
+	call updateSensorNumberOfPins(affectedEObject)
+}
+
+routine updateSensorNumberOfPins(brakesystem::ABSSensor sensor) {
+	match {
+		val namespace = retrieve cad::Namespace corresponding to sensor
+	}
+	update {
+		val numberOfPins = namespace.parameters.filter(edu.kit.ipd.sdq.metamodels.cad.NumericParameter).findFirst[name == "Number Of Pins"]
+		numberOfPins.value = sensor.numberOfPins
+	}
+}
+
+reaction ABSSensorDeleted {
+	after element brakesystem::ABSSensor deleted
+	call deleteSensorNamespace(affectedEObject)
+}
+
+routine deleteSensorNamespace(brakesystem::ABSSensor sensor) {
+	match {
+		val namespace = retrieve cad::Namespace corresponding to sensor
+	}
+	update {
+		removeObject(namespace)
+		removeCorrespondenceBetween(sensor, namespace)
+	}
+}
+
+// ---- BRAKECALIPER ----
+// a BrakeCaliper is mapped to a Namespace holding its numeric and string parameters in the CAD model.
+reaction BrakeCaliperInsertedIntoBrakesystem {
+	after element brakesystem::BrakeCaliper inserted in brakesystem::Brakesystem[brakeComponents]
+	call createCaliperNamespace(affectedEObject, newValue)
+}
+
+routine createCaliperNamespace(brakesystem::Brakesystem system, brakesystem::BrakeCaliper caliper) {
+	match {
+		require absence of cad::Namespace corresponding to caliper
+		val cadModel = retrieve cad::CAD_Model corresponding to system
+	}
+	create {
+		val namespace = new cad::Namespace
+		val pistonDiameter = new cad::NumericParameter
+		val type = new cad::StringParameter
+	}
+	update {
+		namespace.id = caliper.id
+		pistonDiameter.name = "Piston Diameter"
+		pistonDiameter.value = caliper.pistonDiameterInMM
+		type.name = "Caliper Type"
+		type.value = caliper.type
+		namespace.parameters.add(pistonDiameter)
+		namespace.parameters.add(type)
+		cadModel.namespaces.add(namespace)
+		addCorrespondenceBetween(caliper, namespace)
+	}
+}
+
+reaction CaliperPistonDiameterChanged {
+	after attribute replaced at brakesystem::BrakeCaliper[pistonDiameterInMM]
+	call updateCaliperPistonDiameter(affectedEObject)
+}
+
+routine updateCaliperPistonDiameter(brakesystem::BrakeCaliper caliper) {
+	match {
+		val namespace = retrieve cad::Namespace corresponding to caliper
+	}
+	update {
+		val pistonDiameter = namespace.parameters.filter(edu.kit.ipd.sdq.metamodels.cad.NumericParameter).findFirst[name == "Piston Diameter"]
+		pistonDiameter.value = caliper.pistonDiameterInMM
+	}
+}
+
+reaction CaliperTypeChanged {
+	after attribute replaced at brakesystem::BrakeCaliper[type]
+	call updateCaliperType(affectedEObject)
+}
+
+routine updateCaliperType(brakesystem::BrakeCaliper caliper) {
+	match {
+		val namespace = retrieve cad::Namespace corresponding to caliper
+	}
+	update {
+		val type = namespace.parameters.filter(edu.kit.ipd.sdq.metamodels.cad.StringParameter).findFirst[name == "Caliper Type"]
+		type.value = caliper.type
+	}
+}
+
+reaction BrakeCaliperDeleted {
+	after element brakesystem::BrakeCaliper deleted
+	call deleteCaliperNamespace(affectedEObject)
+}
+
+routine deleteCaliperNamespace(brakesystem::BrakeCaliper caliper) {
+	match {
+		val namespace = retrieve cad::Namespace corresponding to caliper
+	}
+	update {
+		removeObject(namespace)
+		removeCorrespondenceBetween(caliper, namespace)
+	}
+}

@@ -1,0 +1,7 @@
+target/
+.DS_Store
+.idea/
+.vscode/
+.metadata/
+__pycache__/
+changed-files-report.txt

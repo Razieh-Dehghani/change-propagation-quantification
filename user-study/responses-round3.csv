@@ -1,0 +1,11 @@
+dimension,statement,R1,R2,R3,R4
+usefulness,Helps identify potential risks in a project,3,4,3,2
+usefulness,Provides information useful in daily development work,4,3,3,3
+usefulness,Helps understand the overall state of a branching process,4,4,4,3
+usefulness,Basic metrics are supportive,4,4,3,2
+usefulness,Propagation behaviour metrics are supportive,2,4,3,4
+usefulness,Merge conflict metrics are supportive,5,2,,4
+usefulness,Better basis than current approach,1,5,4,3
+interpretability,Meanings of the metrics are easy to understand,5,5,2,4
+interpretability,Could explain what the metrics indicate,5,5,3,4
+interpretability,Relationship between metrics within a group is clear,5,5,3,4

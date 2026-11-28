@@ -1,0 +1,17 @@
+
+import "http://vitruv.tools/methodologisttemplate/brakesystem" as brakesystem
+import "http://sdq.ipd.kit.edu/metamodels/cad" as cad
+
+reactions: cad2brakesystem
+in reaction to changes in cad
+execute actions in brakesystem
+
+// the case study never edits the CAD model directly; this direction only needs to exist so
+// the vsum can be configured bidirectionally. 
+reaction NumericParameterChanged {
+	after attribute replaced at cad::NumericParameter[value]
+	call ignoreCadParameterChange(affectedEObject)
+}
+
+routine ignoreCadParameterChange(cad::NumericParameter parameter) {
+}

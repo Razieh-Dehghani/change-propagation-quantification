@@ -1,0 +1,24 @@
+# Node
+node_modules/
+
+# VS Code
+.vscode/*
+
+# Maven
+target/
+src-gen/
+*.log
+.mvn/wrapper/*.jar
+.flattened-pom.xml
+dependency-reduced-pom.xml
+
+# Eclipse
+META-INF
+build.properties
+plugin.properties
+
+# Xtext
+.antlr-generator-*-patch.jar
+
+# IntelliJ
+.idea/

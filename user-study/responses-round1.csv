@@ -1,0 +1,8 @@
+question,R1,R2,R3,R4
+Role regarding Vitruvius,developer team,not involved,researcher,researcher
+Git experience,more than 5 years,more than 5 years,more than 5 years,more than 5 years
+Familiarity with metrics/MSR (1-5),3,2,2,3
+Expected extent of Branch A's propagation (1-5),4,3,,3
+Expected extent of Branch B's propagation (1-5),3,4,3,4
+Expected outcome of merging Branch B,requires manual conflict resolution,requires manual conflict resolution,succeeds automatically,requires manual conflict resolution
+Confidence in estimates (1-5),4,2,3,4
