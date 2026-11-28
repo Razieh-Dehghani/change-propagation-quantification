@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,7 +21,12 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.resource.Resource;
+import org.eclipse.emf.ecore.util.EcoreUtil;
 import tools.vitruv.change.atomic.EChange;
+import tools.vitruv.change.atomic.eobject.EObjectExistenceEChange;
+import tools.vitruv.change.atomic.feature.FeatureEChange;
+import tools.vitruv.change.atomic.feature.reference.RemoveEReference;
+import tools.vitruv.change.atomic.feature.reference.ReplaceSingleValuedEReference;
 import tools.vitruv.change.composite.description.PropagatedChange;
 import tools.vitruv.change.composite.description.VitruviusChange;
 import tools.vitruv.framework.views.ViewSource;
@@ -47,6 +54,8 @@ public class BasicMetricsCalculation {
   private final SemanticChangeBuffer semanticChangeBuffer;
 
   private static final Path CHANGED_FILES_REPORT = Paths.get("changed-files-report.txt");
+  private static final String UNKNOWN_RESOURCE = "unknown-resource";
+  private static final String UNKNOWN_UUID = "unknown";
   
   private int modelSizeBeforeCP;
   private LocalDateTime CPStart;
@@ -93,9 +102,10 @@ public class BasicMetricsCalculation {
     int fileChangeSize = changedFileUris.size();
     int elementChangeOperationCount = computeElementChangeOperationCount(propagatedChanges);
     // Both ECS and CTC are derived from the same converted entries => resolved once here 
+    List<EChange<EObject>> orderedElementChanges = new ArrayList<>(elementChanges);
     List<SemanticChangeEntry> semanticChangeEntries =
-        eChangeConverter.convert(new ArrayList<>(elementChanges));
-    int elementChangesize = computeElementChangeSize(semanticChangeEntries);
+        eChangeConverter.convert(orderedElementChanges);
+    int elementChangesize = computeElementChangeSize(semanticChangeEntries, orderedElementChanges);
     int modelSizeAfter = computeModelSizeAfter();
     int modelSizeBefore;
 
@@ -126,25 +136,65 @@ public class BasicMetricsCalculation {
 
   // ---- File Change Size ----
   private Set<String> computeFileChangeSize(Iterable<PropagatedChange> propagatedChanges) {
-    Set<String> uris = new HashSet<>();
+    List<EChange<EObject>> changes = new ArrayList<>();
     for (PropagatedChange pc : propagatedChanges) {
       VitruviusChange<EObject> original = pc.getOriginalChange();
       VitruviusChange<EObject> consequential = pc.getConsequentialChanges();
 
       if (original != null) {
-        for (EChange<EObject> e : original.getEChanges()) {
-          uris.add(semanticChangeBuffer.resolveResourceUri(e));
-        }
+        changes.addAll(original.getEChanges());
       }
       if (consequential != null) {
-        for (EChange<EObject> e : consequential.getEChanges()) {
-          uris.add(semanticChangeBuffer.resolveResourceUri(e));
+        changes.addAll(consequential.getEChanges());
+      }
+    }
+
+    // A deleted element is detached from its resource once the propagation has finished, so
+    // its file can no longer be read from the element. The change that removed it from its
+    // container still knows the container, and thereby the file the element was stored in.
+    Map<EObject, String> fileOfDetachedElements = new IdentityHashMap<>();
+    for (EChange<EObject> e : changes) {
+      Object detached = null;
+      if (e instanceof RemoveEReference<?> remove) {
+        detached = remove.getOldValue();
+      } else if (e instanceof ReplaceSingleValuedEReference<?> replace) {
+        detached = replace.getOldValue();
+      }
+      if (detached instanceof EObject detachedElement && detachedElement.eResource() == null) {
+        String uri = semanticChangeBuffer.resolveResourceUri(e);
+        if (!UNKNOWN_RESOURCE.equals(uri)) {
+          fileOfDetachedElements.put(detachedElement, uri);
         }
+      }
+    }
+
+    Set<String> uris = new HashSet<>();
+    for (EChange<EObject> e : changes) {
+      String uri = semanticChangeBuffer.resolveResourceUri(e);
+      if (UNKNOWN_RESOURCE.equals(uri)) {
+        EObject element = affectedElementOf(e);
+        uri = element == null ? null : fileOfDetachedElements.get(EcoreUtil.getRootContainer(element));
+      }
+      if (uri != null) {
+        uris.add(uri);
+      } else {
+        // A change whose file cannot be determined must not be counted as an additional file.
+        LOGGER.warn("Could not determine the file of a change; it is ignored for fileChangeSize");
       }
     }
 
     LOGGER.debug("fileChangeSize={}", uris.size());
     return uris;
+  }
+
+  private static EObject affectedElementOf(EChange<EObject> change) {
+    if (change instanceof FeatureEChange<?, ?> f) {
+      return (EObject) f.getAffectedElement();
+    }
+    if (change instanceof EObjectExistenceEChange<?> e) {
+      return (EObject) e.getAffectedElement();
+    }
+    return null;
   }
 
   private void writeChangedFilesReport(Set<String> uris) {
@@ -191,13 +241,23 @@ public class BasicMetricsCalculation {
 
 
   // ---- Element Change Size ----
-  private int computeElementChangeSize(List<SemanticChangeEntry> entries) {
+  private int computeElementChangeSize(List<SemanticChangeEntry> entries,
+      List<EChange<EObject>> changes) {
     Set<String> changedElements = new HashSet<>();
-    for (SemanticChangeEntry entry : entries) {
-      changedElements.add(entry.getElementUuid());
+    // Deleted elements have no UUID anymore once the propagation has finished. They are told
+    // apart by object identity, so that several deleted elements are not counted as one.
+    Set<EObject> changedElementsWithoutUuid = Collections.newSetFromMap(new IdentityHashMap<>());
+    for (int i = 0; i < entries.size(); i++) {
+      String uuid = entries.get(i).getElementUuid();
+      EObject element = i < changes.size() ? affectedElementOf(changes.get(i)) : null;
+      if (UNKNOWN_UUID.equals(uuid) && element != null) {
+        changedElementsWithoutUuid.add(element);
+      } else {
+        changedElements.add(uuid);
+      }
     }
 
-    return changedElements.size();
+    return changedElements.size() + changedElementsWithoutUuid.size();
   }
 
 

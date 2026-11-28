@@ -1,7 +1,7 @@
 {
   "s7": {
     "branch_a": {"FCS": 2, "ECS": 11, "ECOC": 23, "original": 7, "consequential": 16, "PD": 1},
-    "branch_b": {"FCS": 3, "ECS": 8, "ECOC": 12, "original": 5, "consequential": 7, "PD": 1},
+    "branch_b": {"FCS": 2, "ECS": 11, "ECOC": 12, "original": 5, "consequential": 7, "PD": 1},
     "merge_b": {"SCC": 1, "CD": 0.1}
   },
   "s8": {

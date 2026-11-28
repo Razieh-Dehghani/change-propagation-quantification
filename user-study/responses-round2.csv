@@ -2,8 +2,8 @@ metric,branch,R1,R2,R3,R4,actual
 FCS,A,2,2,2,2,2
 ECS,A,15,7,4,3,11
 ECOC,A,20,13,4,7,23
-FCS,B,2,2,2,2,3
-ECS,B,7,10,4,4,8
+FCS,B,2,2,2,2,2
+ECS,B,7,10,4,4,11
 ECOC,B,11,11,3,10,12
 Original Change Count,A,8,5,3,6,7
 Consequential Change Count,A,12,8,1,20,16

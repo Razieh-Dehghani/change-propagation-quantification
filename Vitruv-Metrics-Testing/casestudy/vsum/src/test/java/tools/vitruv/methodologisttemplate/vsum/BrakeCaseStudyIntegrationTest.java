@@ -491,8 +491,10 @@ class BrakeCaseStudyIntegrationTest extends AbstractBrakeCaseStudyTest {
         PropagationBehaviourMetricsResult branchBPropMetrics = drainPropagationBehaviourMetricsForLastCommit("S7 branch-b");
         printPropagationOverhead("S7 branch-b", branchBBasicMetrics, branchBPropMetrics, branchBConsistencyMetrics);
 
-        assertEquals(8, branchBBasicMetrics.elementChangeSize(),
-                "S7 branch-b: metrics must report eight changed elements");
+        assertEquals(11, branchBBasicMetrics.elementChangeSize(),
+                "S7 branch-b: metrics must report eleven changed elements");
+        assertEquals(2, branchBBasicMetrics.fileChangeSize(),
+                "S7 branch-b: the deleted elements belong to the two model files, no further file changes");
         assertEquals(0, branchBConsistencyMetrics.consistencyViolationCount(),
                 "S7 branch-b: no consistency constraints should be violated after CPR propagation");
 
