@@ -1,0 +1,28 @@
+## Reasoning
+
+**Calibration against the worked examples.** Example 3 shows that adding a disk with all attributes set produces 6 original changes: create element, insert into `brakeComponents`, set `id`, and the three attribute assignments (attributes differing from the type defaults count). It produces 15 consequential changes: 4 creates (namespace + 3 parameters), 7 attribute updates (`id`, 3× `name`, 3× `value` — here `ventilated.value = true` differs from the default `false`, so it counts), and 4 containment insertions (3× `parameters.add`, 1× `namespaces.add`). ECS = 7 = {disk2, Brakesystem} ∪ {cadModel, namespace, 3 parameters}. The `cad2brakesystem` reaction fires on `NumericParameter.value` changes but its routine is empty, so it adds no changes and no depth (PD stays 1).
+
+**Branch A.**
+- Original changes: disk2 = create + insert + `id` + `diameter` + `thickness` = **5** (setting `ventilated = false` is the type default on a new element → *not* a change, unlike Example 3 where `true` was set). Plus `caliper1.pistonDiameterInMM` (1) and `disk1.diameterInMM` (1). → **original = 7**.
+- Consequential: disk2 namespace = 15 − 1 (the `ventilated.value` assignment is no longer a change) = **14**; `updateDiskDiameter` = 1; `updateCaliperPistonDiameter` = 1. → **consequential = 16**, **ECOC = 23**.
+- ECS: original side {disk2, Brakesystem, caliper1, disk1} = 4; consequential side {cadModel, disk2's namespace, its 3 parameters, disk1's Diameter parameter, caliper1's Piston Diameter parameter} = 7. → **ECS = 11**.
+- **FCS = 2** (brakesystem.model, example.cad). **PD = 1** (CPR changes trigger only the empty ignore-rule).
+
+**Branch B.**
+- Original changes: delete sensor1 = remove-from-containment + delete = **2** (ABSSensor contains no children); `caliper1.type` (1), `disk1.diameterInMM` (1), `disk1.ventilated` (1). → **original = 5**.
+- Consequential: `deleteSensorNamespace` = removeObject(namespace) → remove from `cadModel.namespaces` (1) + delete namespace (1) + delete each of its 2 parameters (2) = **4** (correspondence removal is not a model-element change); then `updateCaliperType` (1), `updateDiskDiameter` (1), `updateDiskVentilated` (1) = 3. → **consequential = 7**, **ECOC = 12**.
+- ECS: {sensor1, Brakesystem, caliper1, disk1} ∪ {cadModel, sensor namespace, length parameter, pins parameter, caliper's Type parameter, disk1's Diameter parameter, disk1's Ventilated parameter} = 4 + 7 = **ECS = 11**.
+- **FCS = 2**, **PD = 1**.
+
+**Merge of branch B (after A is already merged).**
+- (Element, feature) pairs modified by A: (disk2, existence), (Brakesystem, brakeComponents), (disk2, id), (disk2, diameterInMM), (disk2, brakeDiskThicknessInMM), (caliper1, pistonDiameterInMM), (disk1, diameterInMM) → 7. (`ventilated=false` on the new disk2 is not a change under the change model.)
+- Pairs modified by B: (Brakesystem, brakeComponents), (sensor1, existence), (caliper1, type), (disk1, diameterInMM), (disk1, ventilated) → 5.
+- Union = 7 + 5 − 2 shared = **10** distinct pairs.
+- Conflicts: only (disk1, diameterInMM) is changed on both branches to different values (345 vs. 300) → **SCC = 1**. The shared (Brakesystem, brakeComponents) pair is a multi-valued containment where A adds an element and B removes a different element — not a change of the same feature to different values.
+- **CD = 1/10 = 0.1**.
+
+```json
+{"branch_a": {"FCS": 2, "ECS": 11, "ECOC": 23, "original": 7, "consequential": 16, "PD": 1},
+ "branch_b": {"FCS": 2, "ECS": 11, "ECOC": 12, "original": 5, "consequential": 7, "PD": 1},
+ "merge_b": {"SCC": 1, "CD": 0.1}}
+```

@@ -1,0 +1,32 @@
+## Reasoning
+
+**Original changes (user edit):**
+1. Attribute replacement `R1.minDiameterInMM = 330.0` → **1 original atomic change** (value actually changes 300→330).
+
+**Propagation step 1 — requirements → brakesystem (`MinDiskDiameterChanged`):**
+The routine iterates over all BrakeDisks of the corresponding Brakesystem:
+- `disk1`: 320.0 < 330.0 → `diameterInMM = 330.0` (atomic change)
+- `disk2`: 310.0 < 330.0 → `diameterInMM = 330.0` (atomic change)
+
+→ **2 consequential atomic changes** in `brakesystem.model`.
+
+**Propagation step 2 — brakesystem → CAD (`DiskDiameterChanged`, once per disk):**
+- For disk1: the "Diameter" NumericParameter in disk1's namespace gets `value = 330.0` (atomic change)
+- For disk2: the "Diameter" NumericParameter in disk2's namespace gets `value = 330.0` (atomic change)
+
+→ **2 more consequential atomic changes** in `example.cad`.
+
+**Propagation step 3 — CAD → brakesystem (`NumericParameterChanged`):**
+The CAD-side reaction fires for both parameter changes, but the routine is empty (it only ignores the changes) — it executes without producing any change. No further propagation.
+
+**Metrics:**
+- **FCS**: changed elements live in `example.requirements` (R1), `brakesystem.model` (disk1, disk2), and `example.cad` (two diameter parameters) → **3 files**.
+- **ECS**: R1, disk1, disk2, disk1's CAD diameter parameter, disk2's CAD diameter parameter → **5 elements**.
+- **ECOC**: 1 original + 4 consequential = **5**.
+- **original**: **1**.
+- **consequential**: **4**.
+- **PD**: user edit → requirements rule changes brakesystem (step 1) → brakesystem rule changes CAD (step 2) → CAD reaction produces nothing. Longest chain of rule-triggered propagation steps = **2**.
+
+```json
+{"run": {"FCS": 3, "ECS": 5, "ECOC": 5, "original": 1, "consequential": 4, "PD": 2}}
+```

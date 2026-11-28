@@ -68,6 +68,15 @@ response as `.json`, and creates `MODEL.md`. Existing replies are kept, so the s
 started again after an interruption. Use fixed model identifiers rather than aliases that may
 be redirected to another model later.
 
+## Execution of the reported study
+
+The study was run on 28 November 2026 with `run_study.py` against the three models listed in
+`MODELS.md`. All 120 requests were answered. The service answers a request that is identical to
+an earlier one from its response cache: the ten runs of each prompt returned the same reply
+with the same response identifier, as the `.json` files show. The study therefore comprises
+one independent reply per model and prompt (12 replies), and it does not allow statements
+about the variation between runs. The paper reports the results accordingly.
+
 ## Scoring
 
 ```bash

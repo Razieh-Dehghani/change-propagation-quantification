@@ -1,0 +1,57 @@
+## Reasoning
+
+**Recall the atomic-change bookkeeping:** creation = 1 change; insertion into containment = 1 change (affecting the container); attribute assignment = 1 change only if the value differs from the current/default value; deletion = remove-from-containment + delete (plus 1 change per contained element). Correspondence updates and file persistence are not atomic model changes.
+
+### Branch A
+
+**Original changes:**
+- create `disk2` (1), insert into `brakeComponents` (1), `diameterInMM = 310.0` (1, ≠ 0), `brakeDiskThicknessInMM = 26.0` (1, ≠ 0); `ventilated = false` is **not** a change (default for a new element) → 4
+- `caliper1.pistonDiameterInMM` 54→58 (1)
+- `disk1.diameterInMM` 320→345 (1)
+
+→ **original = 6**
+
+**Consequential changes:** The insertion triggers `createDiskNamespace`:
+- creates: Namespace + 3 parameters = 4
+- attribute writes that change: `namespace.id`, 3 parameter names, `diameter.value = 310`, `thickness.value = 26` = 6 (`ventilated.value = false` is a default on a new element → 0)
+- containment inserts: 3 parameters into namespace + namespace into `cadModel.namespaces` = 4
+
+→ **consequential = 14**, **ECOC = 20**
+
+The resulting CAD-side changes trigger only `ignoreCadParameterChange`, an empty routine producing nothing. Per the definition ("a run in which the user edit triggers CPRs whose changes trigger no further change has depth 1") → **PD = 1**.
+
+**ECS:** brakesystem file: `Brakesystem` (insertion), `disk2`, `caliper1`, `disk1` = 4; CAD file: `CAD_Model`, new namespace, 3 parameters = 5 → **ECS = 9**. **FCS = 2**.
+
+### Branch B
+
+**Original changes:**
+- delete `sensor1`: remove from containment (1) + delete element (1) = 2
+- `caliper1.type` "floating"→"fixed" (1)
+- `disk1.diameterInMM` 320→300 (1)
+- `disk1.ventilated` true→false (1)
+
+→ **original = 5**
+
+**Consequential changes:**
+- `deleteSensorNamespace`: `removeObject(namespace)` = remove from `namespaces` (1) + delete namespace (1) + delete its 2 contained parameters (2) = 4
+- `updateCaliperType` (1), `updateDiskDiameter` (1), `updateDiskVentilated` (1)
+
+→ **consequential = 7**, **ECOC = 12**. Again, the only follow-up trigger (`NumericParameterChanged`) is a no-op → **PD = 1**.
+
+**ECS:** brakesystem file: `Brakesystem`, `sensor1`, `caliper1`, `disk1` = 4; CAD file: `CAD_Model`, sensor namespace, 2 deleted parameters, caliper type StringParameter, disk1 diameter and ventilated parameters = 7 → **ECS = 11**. **FCS = 2**.
+
+### Merge of branch B
+
+Distinct (element, feature) pairs modified (counting the containment reference of the root, the attribute pairs actually changed; `disk2.ventilated = false` is not a recorded change, element creation/deletion themselves are not feature pairs):
+
+- Branch A: (`Brakesystem`, `brakeComponents`), (`disk2`, `diameterInMM`), (`disk2`, `brakeDiskThicknessInMM`), (`caliper1`, `pistonDiameterInMM`), (`disk1`, `diameterInMM`) → 5
+- Branch B: (`Brakesystem`, `brakeComponents`), (`caliper1`, `type`), (`disk1`, `diameterInMM`), (`disk1`, `ventilated`) → 4
+- Union: 5 + 4 − 2 shared = **8**
+
+Conflicts: the only pair both branches changed to *different values* is (`disk1`, `diameterInMM`) with 345 vs. 300. (The root containment was touched by both, but by adding vs. removing *different* elements — an additive/deletive combination on a multivalued reference, not a divergent value; no other pair overlaps.) → **SCC = 1**, **CD = 1/8 = 0.125**.
+
+```json
+{"branch_a": {"FCS": 2, "ECS": 9, "ECOC": 20, "original": 6, "consequential": 14, "PD": 1},
+ "branch_b": {"FCS": 2, "ECS": 11, "ECOC": 12, "original": 5, "consequential": 7, "PD": 1},
+ "merge_b": {"SCC": 1, "CD": 0.125}}
+```

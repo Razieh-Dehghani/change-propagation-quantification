@@ -1,0 +1,42 @@
+Let's analyze the propagation run step-by-step:
+
+### User's Original Change
+1. Original change: `R1.minDiameterInMM` changes from 300.0 to 330.0.
+   - This is 1 atomic change (attribute replacement) in the Requirements model.
+
+### Consequential Changes from `requirements2brakesystem.reactions`:
+2. The `MinDiskDiameterChanged` reaction triggers, which:
+   - Finds the referenced `system` (BrakeSystem) via correspondence
+   - Iterates through all `disk` elements in `system.brakeComponents`
+   - Updates `disk.diameterInMM` where `disk.diameterInMM < 330.0`:
+     - `disk1` (320.0 < 330.0 → updated to 330.0)
+     - `disk2` (310.0 < 330.0 → updated to 330.0)
+   - This results in:
+     - 1 atomic change (attribute replacement) per disk (2 changes total)
+     - Both changes are consequential
+
+### Consequential Changes from `brakesystem2cad.reactions`:
+3. The `DiskDiameterChanged` reaction triggers twice (once for each disk):
+   - For each disk, updates the corresponding `NumericParameter` "Diameter" in CAD:
+     - `diameter.value` for `disk1` namespace
+     - `diameter.value` for `disk2` namespace
+   - This results in 2 atomic changes (attribute replacements)
+
+### Summary of Changes:
+- **Models affected (FCS)**: 3 files (brakesystem.model, example.cad, example.requirements)
+- **Elements affected (ECS)**:
+  - Original: 1 requirement (`R1`)
+  - Consequential: 2 disks (`disk1`, `disk2`), 2 namespaces in CAD
+  - Total: 5 distinct elements
+- **Total operations (ECOC)**:
+  - Original: 1
+  - Consequential: 2 (brakesystem) + 2 (CAD) = 4
+  - Total: 5
+- **Original changes**: 1
+- **Consequential changes**: 4
+- **Propagation Depth (PD)**: 2 (Requirements → Brakesystem → CAD)
+
+### Final JSON:
+```json
+{"run": {"FCS": 3, "ECS": 5, "ECOC": 5, "original": 1, "consequential": 4, "PD": 2}}
+```

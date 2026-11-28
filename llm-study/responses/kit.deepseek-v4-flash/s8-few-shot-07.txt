@@ -1,0 +1,44 @@
+Let’s trace through.
+
+**Original change**:  
+- `R1.minDiameterInMM` changed from 300.0 to 330.0 → one atomic change (original = 1).
+
+**Reaction 1** (requirements2brakesystem):  
+Routine `enforceMinDiskDiameter` matches:  
+- finds system corresponding to R1’s container.  
+- Iterates over all brake disks: disk1 (320 mm) and disk2 (310 mm).  
+- Condition: if disk.diameterInMM < 330.0:  
+  - disk1: 320 < 330 → true, sets disk1.diameterInMM = 330.0 (atomic change).  
+  - disk2: 310 < 330 → true, sets disk2.diameterInMM = 330.0 (atomic change).  
+So 2 consequential changes in the brake system, 2 elements affected (disk1, disk2).
+
+**Reaction 2** (brakesystem2cad):  
+Those two attribute replacements (disk1.diameterInMM, disk2.diameterInMM) each trigger `DiskDiameterChanged` reaction → updates the corresponding CAD numeric parameter's value.  
+- For disk1: update its namespace's "Diameter" parameter → 1 consequential change.  
+- For disk2: update its namespace's "Diameter" parameter → 1 consequential change.
+
+No further reactions – cad2brakesystem is a no-op routine.
+
+**Counting**:  
+- Original changes: 1  
+- Consequential changes: 2 (disk updates) + 2 (CAD updates) = 4  
+- Total ECOC = original + consequential = 5  
+- ECS (distinct elements affected):  
+  - R1 (the requirement itself, changed attribute) → 1  
+  - disk1 (diameter changed) → 1  
+  - disk2 (diameter changed) → 1  
+  - CAD namespace for disk1’s diameter parameter (value changed) → 1  
+  - CAD namespace for disk2’s diameter parameter (value changed) → 1  
+  That gives 5 distinct elements.  
+- FCS: files with changed elements:  
+  - requirements file (R1 changed) → 1  
+  - brake system file (disk1, disk2 changed) → 1  
+  - CAD file (two parameters changed) → 1  
+  That’s 3 distinct files.  
+- PD: user edit → CPR in requirements → CPR in brakesystem → CPR in CAD (chain length = 3 steps of rule-triggered propagation? Actually: original triggers requirements→brakesystem (step 1), that change triggers brakesystem→cad (step 2), and cad triggers no further. So longest chain = 2? Check definition: "run in which the user edit triggers CPRs whose changes trigger no further change has depth 1." Here: user edit → CPR (requirements→brakesystem) produces changes → those trigger CPR (brakesystem→cad) produces changes → no further. So depth = 2.
+
+Thus metrics:
+
+```json
+{"run": {"FCS": 3, "ECS": 5, "ECOC": 5, "original": 1, "consequential": 4, "PD": 2}}
+```

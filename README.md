@@ -216,7 +216,8 @@ and the consistency preservation rules alone.
 | `llm-study/prompts/` | The four prompts (S7 and S8, zero-shot and few-shot) |
 | `llm-study/build_prompts.py` | Generates the prompts from the rule files of the case study |
 | `llm-study/run_study.py` | Sends the prompts to an OpenAI-compatible API and stores the replies |
-| `llm-study/responses/<model>/` | One reply per run, with the complete API response |
+| `llm-study/responses/<model>/` | The replies, with the complete API responses. The service returned the same cached reply for all ten runs of a prompt, so there is one independent reply per model and prompt (see `PROTOCOL.md`) |
+| `llm-study/results.csv`, `summary.csv`, `summary.tex` | Scores per metric and the aggregated summary underlying Table 6 of the paper |
 | `llm-study/ground-truth.json` | Measured metric values of S7 and S8 |
 | `llm-study/score.py` | Compares the replies with the measured values and writes `results.csv` |
 | `llm-study/make_paper_table.py` | Aggregates `results.csv` into the table of the paper (`summary.csv`, `summary.tex`) |

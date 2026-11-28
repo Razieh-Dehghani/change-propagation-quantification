@@ -1,0 +1,183 @@
+Here’s the step-by-step reasoning for each metric.
+
+---
+
+### Branch A
+
+Original changes (in BrakeSystem):  
+1. Add new BrakeDisk `disk2` — the element creation and insertion into `brakeComponents` counts as **2 atomic changes**.  
+2. Set `disk2.diameterInMM = 310` — **1 change**  
+3. Set `disk2.brakeDiskThicknessInMM = 26` — **1 change**  
+4. Set `disk2.ventilated = false` — **1 change** (false is the default, so this might **not** count? Wait — for new elements, assigning default value is *not* a change. So this is **0 changes**.) Update: The text says assigning the default to a new element is not a change, so `ventilated = false` is not counted.  
+
+So for disk2, creation = 2, diameter = 1, thickness = 1, ventilated = 0 → **4 original changes** for disk2.  
+5. Change `caliper1.pistonDiameterInMM` 54 → 58 — **1 change**  
+6. Change `disk1.diameterInMM` 320 → 345 — **1 change**  
+
+Total original changes: 4 + 1 + 1 = **6**.
+
+Consequential:  
+- The disk2 insertion triggers `createDiskNamespace`, which: creates a Namespace (1 creation), creates 3 parameters (3 creations), adds parameters to namespace (3 insertions), adds namespace to cadModel (1 insertion), sets namespace.id (1), sets each parameter name/value (6 assignments: diameter name+value, thickness name+value, ventilated name+value). But be careful: ventilated value is set to false — that **is** a change for the new element (since it’s not default? Actually, for new elements, setting default value is not a change — but false is the default for boolean, so ventilated.value = false may *not* count). Also, some correspondences are created — but does that count as atomic change? Probably not as an atomic model change; it's internal framework. So let’s count:
+
+Creation of namespace: 1  
+Creation of 3 parameters: 3  
+Insert parameters into namespace: 3  
+Insert namespace into cadModel: 1  
+Set namespace.id = "disk2" (given the disk id) — 1  
+Set diameter.name = "Diameter" — 1  
+Set diameter.value = 310 — 1  
+Set thickness.name = "Brake Disk Thickness" — 1  
+Set thickness.value = 26 — 1  
+Set ventilated.name = "Ventilated" — 1  
+Set ventilated.value = false — is this a change? For a new element, default value, so no.  
+Total: 1+3+3+1+1+1+1+1+1+1 = 14? Let’s recount:  
+- Create namespace (1)  
+- Create 3 params (3) → 4  
+- Add 3 params to namespace (3) → 7  
+- Add namespace to cadModel (1) → 8  
+- Set namespace.id (1) → 9  
+- Set diameter.name (1) → 10  
+- Set diameter.value (1) → 11  
+- Set thickness.name (1) → 12  
+- Set thickness.value (1) → 13  
+- Set ventilated.name (1) → 14  
+No ventilated.value. So 14 consequential from disk2 creation.  
+
+Then diameter change on disk1: triggers `updateDiskDiameter` — finds parameter "Diameter", sets value. That's 1 change.  
+Caliper piston change: triggers `updateCaliperPistonDiameter` — 1 change.  
+
+So total consequential: 14 + 1 + 1 = **16**.
+
+Let’s count atomic changes: original = 6, consequential = 16 → ECOC = 22.  
+
+ECS: distinct elements affected:  
+- BrakeSystem elements: disk1, caliper1, disk2 (3 elements).  
+- CAD: cadModel, namespace for disk2, diameter param, thickness param, ventilated param in disk2's namespace, namespace for disk1 (its diameter parameter), namespace for caliper1 (its pistonDiameter parameter). That’s 1+1+3+1+1 = 7? Actually:  
+CAD elements: cadModel (1), namespace_disk2 (1), 3 params of disk2 (3), namespace_disk1 (1), diameter param of disk1 (1), namespace_caliper1 (1), pistonDiameter param (1). Total CAD = 1+1+3+1+1+1+1 = 9.  
+BrakeSystem elements: disk1, disk2, caliper1 = 3.  
+Total ECS = 12.  
+
+But also the original changes touched: adding disk2 affects disk2, inserting into brakeComponents affects Brakesystem root? The change "inserted into containment reference affects containing element" — so the root Brakesystem is also affected. So maybe add 1 more? Let's see: For disk2 insertion, the containing element is the Brakesystem root. So that's an affected element. So BrakeSystem elements: root, disk1, disk2, caliper1 = 4. CAD elements as before = 9. Total ECS = 13.  
+
+But in the workflow, the root element creation of the Brakesystem? In initial state it already exists, so no. So ECS = 13.
+
+However, the worked examples give smaller numbers. For a simple change like example 1: diameter change on disk1 — affects disk1 and the CAD parameter (Diameter). That’s 2 elements → ECS=2, matches. So our counting seems consistent. For example 3 (adding disk2 with default ventilated? They had ventilated=true which is not default, so they counted it), they got ECS=7, ECOC=21, original=6, consequential=15. In our branch A, we have more changes (caliper + diameter change), so ECS should be larger.
+
+Let’s compute again carefully for Branch A:
+
+Original changes:  
+- disk2 creation (element creation) — affects disk2  
+- disk2 insertion into brakeComponents — affects Brakesystem root  
+- disk2 diameter set — affects disk2  
+- disk2 thickness set — affects disk2  
+- disk2 ventilated set to false — not counted  
+- caliper1 piston change — affects caliper1  
+- disk1 diameter change — affects disk1  
+
+So affected BrakeSystem elements: Brakesystem root, disk2, caliper1, disk1 = 4  
+
+Consequential changes:  
+- create namespace for disk2 → affects new namespace  
+- create 3 params → affects 3 new params  
+- add params to namespace → affects namespace + 3 params (already counted)  
+- add namespace to cadModel → affects cadModel  
+- set namespace.id → namespace  
+- set 3 param names → each param  
+- set diameter value → diameter param  
+- set thickness value → thickness param  
+- (no ventilated value)  
+- updateDiskDiameter for disk1 → affects diameter param of disk1's namespace  
+- updateCaliperPistonDiameter → affects pistonDiameter param of caliper1's namespace  
+
+So affected CAD elements: cadModel, namespace_disk2, diameter_param_disk2, thickness_param_disk2, ventilated_param_disk2 (but ventilated param was created, so affected), namespace_disk1, diameter_param_disk1, namespace_caliper1, pistonDiameter_param_caliper1 = 9 distinct.  
+
+Total ECS = 4 + 9 = 13.  
+
+ECOC: original 6 + consequential 16 = 22. (Consequential: 14 from creation + 1 diameter + 1 piston = 16) Check: From disk2 creation, we had 14. Then two updates = 2. Total 16. Yes.
+
+PD: The user changes trigger CPRs. Those CPRs' changes don't trigger further CPRs (no reaction to CAD changes that do anything). So depth = 1.
+
+FCS: Files changed: brakesystem.model and example.cad → 2.
+
+So Branch A: FCS=2, ECS=13, ECOC=22, original=6, consequential=16, PD=1.
+
+---
+
+### Branch B
+
+Original changes:  
+1. Delete `sensor1` — deletion consists of: remove from containment (1) + delete element (1) = 2 changes.  
+2. Change `caliper1.type` to "fixed" — 1 change  
+3. Change `disk1.diameterInMM` to 300 — 1 change  
+4. Change `disk1.ventilated` to false — 1 change (false is default, but disk1 already exists, so it's a real change)  
+
+Total original = 2+1+1+1 = **5**.
+
+Consequential:  
+- Delete sensor1 triggers `deleteSensorNamespace`: removeObject(namespace for sensor) — that's 1 atomic change (removing the Namespace from its container? Actually `removeObject` removes the element entirely? In the model, removing an object might be one change that deletes the element? The specification says deleting an element consists of removing from containment and deleting element (2 changes). But here the CPR does `removeObject(namespace)`. That likely removes the namespace from its parent and deletes it — that could be 1 or 2 changes. In the worked example? Not given. In example 3 (adding disk2), they counted creations and additions. For deletion, we need to reason: If `removeObject(namespace)` removes the namespace from cadModel.namespaces, that's 1 change (removal from containment). Then the namespace itself is deleted? The rule doesn't say it deletes the parameters inside. But the parameters are contained in namespace, so when namespace is deleted, they are deleted too. According to the change recording, deleting an element that contains others: each contained element is deleted by one further atomic change. So:  
+- remove namespace from cadModel: 1  
+- delete namespace: 1  
+- delete each parameter inside: there are 2 parameters (length, numberOfPins) → 2 deletions  
+Total for sensor deletion: 1 + 1 + 2 = 4 consequential? But also the correspondence removal? Not an atomic model change. So 4.  
+
+- Change caliper1.type → triggers `updateCaliperType`: finds string param "Caliper Type", sets value → 1 change  
+- Change disk1.diameter → 1 change  
+- Change disk1.ventilated → 1 change  
+
+So total consequential = 4 + 1 + 1 + 1 = **7**.
+
+ECOC = 5 + 7 = 12.
+
+ECS:  
+BrakeSystem elements affected: sensor1 (deleted), caliper1, disk1 = 3 (also the Brakesystem root? Because removing from containment affects the root as container – yes, that counts. So 4).  
+CAD elements: namespace for sensor (removed, affects it), its 2 params (deleted), namespace for caliper1 (its string param affected), namespace for disk1 (diameter and ventilated params affected). That’s: sensor namespace (1), length param (1), numberOfPins param (1), caliper namespace (1), type param (1), disk1 namespace (1), diameter param (1), ventilated param (1) = 8.  
+
+Total ECS = 4 + 8 = 12.
+
+PD: depth 1 (no further cascades).
+
+FCS: 2 (both files touched).
+
+---
+
+### Merge of Branch B
+
+We have branch A already merged. Branch A changed:  
+- disk2 added (new element) — on feature `disk2` existence, but that's not an (element, feature) pair for conflict?  
+- caliper1.pistonDiameterInMM changed (54→58)  
+- disk1.diameterInMM changed (320→345)  
+
+Branch B changes:  
+- sensor1 deleted — not a feature change? Deletion is tricky, but conflicts are on (element, feature) pairs. So deletion of sensor1 — no feature value change, so no conflict.  
+- caliper1.type changed (floating→fixed) — feature type  
+- disk1.diameterInMM changed (320→300) — same feature as A  
+- disk1.ventilated changed (true→false) — different feature  
+
+Now, conflicts:  
+- On `(disk1, diameterInMM)`: A sets 345, B sets 300 — different values → conflict (1)  
+- On `(caliper1, type)`: A didn’t change type, so no conflict  
+- On `(caliper1, pistonDiameterInMM)`: B didn’t change that, so no conflict  
+- On `(disk1, ventilated)`: A didn’t change, so no conflict  
+
+So SCC = 1.
+
+For CD: Count distinct (element, feature) pairs modified on either branch:  
+- Branch A: (caliper1, pistonDiameterInMM), (disk1, diameterInMM), also (disk2, existence?) not a feature, so no. Also (disk2, diameterInMM), (disk2, thicknessInMM), (disk2, ventilated) — but these are for new element, do we count? Usually conflicts consider existing elements. The problem says: "Two branches are in conflict on an (element, feature) pair if both changed this feature of this element to different values." So for CD denominator, count distinct (element, feature) pairs modified on either branch. Branch A modified: disk1.diameter, caliper1.pistonDiameter, disk2.diameter, disk2.thickness, disk2.ventilated. That’s 5.  
+Branch B modified: caliper1.type, disk1.diameter, disk1.ventilated, sensor1? deletion not a feature. So 3.  
+Union: disk1.diameter, caliper1.pistonDiameter, disk2.diameter, disk2.thickness, disk2.ventilated, caliper1.type, disk1.ventilated = 7.  
+
+So CD = 1/7 ≈ 0.142857... Round to 0.1429? Usually they keep as decimal. We'll output 1/7 ≈ 0.142857... I'll round to 3 decimals? The instruction says just a number. Use 0.1429.
+
+But wait — should new element’s features count? In the merge, they might not be considered because the element didn’t exist on main before? Actually both branches start from same initial state. A added disk2, B didn’t, so disk2 is only on A. In merge, conflicts only on elements that exist in both? The definition says "modified on either branch" — so features of disk2 are modified on A, but not on B, so they don’t cause conflict, but they are counted in denominator. So denominator includes them. Yes, so 7 distinct pairs.
+
+SCC = 1, CD = 1/7 ≈ 0.142857.
+
+---
+
+Final JSON:
+
+```json
+{"branch_a": {"FCS": 2, "ECS": 13, "ECOC": 22, "original": 6, "consequential": 16, "PD": 1},
+ "branch_b": {"FCS": 2, "ECS": 12, "ECOC": 12, "original": 5, "consequential": 7, "PD": 1},
+ "merge_b": {"SCC": 1, "CD": 0.1429}}
+```

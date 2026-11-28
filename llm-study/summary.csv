@@ -1,0 +1,8 @@
+estimator,condition,s7_exact_percent,s7_mare_percent,s8_exact_percent,s8_mare_percent
+Participants (n = 4),--,19.6,104.5,,
+Mistral Small 4,zero-shot,28.6,51.4,100.0,0.0
+Mistral Small 4,few-shot,42.9,21.3,83.3,8.3
+DeepSeek V4 Flash,zero-shot,64.3,18.1,100.0,0.0
+DeepSeek V4 Flash,few-shot,64.3,6.3,100.0,0.0
+GLM-5.3 Flash,zero-shot,64.3,5.9,100.0,0.0
+GLM-5.3 Flash,few-shot,100.0,0.0,100.0,0.0

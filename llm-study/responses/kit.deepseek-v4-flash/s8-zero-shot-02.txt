@@ -1,0 +1,49 @@
+Let’s track the single user change:
+
+**Original change**:  
+- Modify `R1.minDiameterInMM` from 300.0 to 330.0 → **1 atomic change**.
+
+**Consequential changes from requirements to brakesystem**:  
+- The `MinDiskDiameterChanged` reaction triggers.  
+- It loops over all BrakeDisks and updates any with `diameterInMM < 330.0`.  
+  - `disk1` has diameter 320.0 → **changed to 330.0** (1 change).  
+  - `disk2` has diameter 310.0 → **changed to 330.0** (1 change).  
+- These are **2 consequential changes** in the BrakeSystem model.
+
+**Now these disk changes trigger brakesystem→CAD reactions**:  
+- For `disk1.diameterInMM` change, `DiskDiameterChanged` updates the corresponding CAD `NumericParameter` "Diameter" → **1 change** (consequential).  
+- For `disk2.diameterInMM` change, same again → **1 change**.  
+
+No further changes (the CAD changes are ignored by the reverse reaction).
+
+**Summary of atomic changes**:  
+- Original: 1  
+- Consequential:  
+  - 2 (disk updates)  
+  - 2 (CAD updates)  
+  → Total consequential = 4  
+- **ECOC** = 1 + 4 = 5
+
+**Distinct elements affected**:  
+- `R1` (requirement) — original change.  
+- `disk1`, `disk2` — attribute updates.  
+- Two CAD `NumericParameter`s (Diameter for disk1 and disk2).  
+That’s **5 distinct elements** → ECS = 5.
+
+**Distinct files touched**:  
+- `example.requirements` (R1)  
+- `brakesystem.model` (disk1, disk2)  
+- `example.cad` (two parameters)  
+→ FCS = 3
+
+**Propagation depth**:  
+- Original edit → CPR to brakesystem (depth 1).  
+- Brakesystem changes → CPR to CAD (depth 2).  
+First triggered CPRs cause further CPRs, so depth = 2.
+
+**Final numbers**:  
+FCS = 3, ECS = 5, ECOC = 5, original = 1, consequential = 4, PD = 2.
+
+```json
+{"run": {"FCS": 3, "ECS": 5, "ECOC": 5, "original": 1, "consequential": 4, "PD": 2}}
+```

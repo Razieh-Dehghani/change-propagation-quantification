@@ -1,0 +1,15 @@
+\begin{tabular}{@{}l l rr rr@{}}
+\toprule
+ & & \multicolumn{2}{c}{\textbf{S7}} & \multicolumn{2}{c}{\textbf{S8}} \\
+\cmidrule(lr){3-4}\cmidrule(l){5-6}
+\textbf{Estimator} & \textbf{Prompt} & exact & MARE & exact & MARE \\
+\midrule
+Participants ($n = 4$) & -- & 20 & 104 & -- & -- \\
+Mistral Small 4 & zero-shot & 29 & 51 & 100 & 0 \\
+ & few-shot & 43 & 21 & 83 & 8 \\
+DeepSeek V4 Flash & zero-shot & 64 & 18 & 100 & 0 \\
+ & few-shot & 64 & 6 & 100 & 0 \\
+GLM-5.3 Flash & zero-shot & 64 & 6 & 100 & 0 \\
+ & few-shot & 100 & 0 & 100 & 0 \\
+\bottomrule
+\end{tabular}

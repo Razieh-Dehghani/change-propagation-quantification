@@ -1,0 +1,115 @@
+Let's analyze the changes and propagation for each branch and the merge step-by-step.
+
+### Branch A Changes:
+1. Add `disk2` with parameters:
+   - diameterInMM = 310.0
+   - brakeDiskThicknessInMM = 26.0
+   - ventilated = false
+   (6 original atomic changes: 3 attribute assignments + 1 element creation + 2 containment insertions)
+
+2. Change `caliper1.pistonDiameterInMM` from 54.0 to 58.0
+   (1 original atomic change)
+
+3. Change `disk1.diameterInMM` from 320.0 to 345.0
+   (1 original atomic change)
+
+Total original atomic changes for Branch A: 8
+
+### Propagation for Branch A:
+- Adding `disk2` will trigger:
+  - Creation of namespace for `disk2` (1 consequential)
+  - Creation of 3 parameters for `disk2` (3 consequential)
+  - Insertion into namespace (3 consequential, one per parameter)
+  - Setting parameter names/values (3 consequential)
+  - Adding namespace to CAD_Model (1 consequential)
+  - Correspondence setup (2 consequential: disk and namespace)
+  (Total for disk2: 15 consequential changes)
+
+- Changing `caliper1.pistonDiameterInMM` will trigger:
+  - Update of pistonDiameter parameter in namespace (1 consequential)
+
+- Changing `disk1.diameterInMM` will trigger:
+  - Update of diameter parameter in namespace (1 consequential)
+
+Total consequential changes: 15 + 2 = 17
+Total ECOC: 8 (original) + 17 (consequential) = 25
+
+### Metrics for Branch A:
+- FCS: 2 (both brakesystem.model and example.cad will change)
+- ECS: 6 distinct elements affected (disk2, disk1, caliper1, their namespaces in CAD, and the CAD model)
+- ECOC: 25 total atomic changes
+- original: 8
+- consequential: 17
+- PD: 1 (all changes are single-step propagations)
+
+### Branch B Changes:
+1. Delete `sensor1`:
+   - Removal from brakeComponents (1 original)
+   - Deletion of element (1 original)
+   - Deletion of contained parameters (2 original)
+
+2. Change `caliper1.type` from "floating" to "fixed":
+   (1 original)
+
+3. Change `disk1.diameterInMM` from 320.0 to 300.0:
+   (1 original)
+
+4. Change `disk1.ventilated` from true to false:
+   (1 original)
+
+Total original atomic changes for Branch B: 7
+
+### Propagation for Branch B:
+- Deleting `sensor1` will trigger:
+  - Deletion of namespace for sensor1 (1 consequential)
+  - Removal of correspondence (1 consequential)
+
+- Changing `caliper1.type` will trigger:
+  - Update of type parameter in namespace (1 consequential)
+
+- Changing `disk1.diameterInMM` will trigger:
+  - Update of diameter parameter in namespace (1 consequential)
+
+- Changing `disk1.ventilated` will trigger:
+  - Update of ventilated parameter in namespace (1 consequential)
+
+Total consequential changes: 5
+Total ECOC: 7 + 5 = 12
+
+### Metrics for Branch B:
+- FCS: 2
+- ECS: 5 distinct elements affected (sensor1, disk1, caliper1, and their namespaces)
+- ECOC: 12
+- original: 7
+- consequential: 5
+- PD: 1
+
+### Merge Metrics:
+We need to compare Branch B with the state after Branch A was merged.
+
+Conflicts can only occur on elements modified in both branches and on the same feature.
+
+Elements modified in both branches:
+1. `disk1.diameterInMM`: Branch A set to 345.0, Branch B set to 300.0 → conflict on this feature
+2. `disk1.ventilated`: Branch A not modified, Branch B changed to false → no conflict (only one branch changed)
+3. `caliper1.type`: Branch A not modified, Branch B changed to "fixed" → no conflict
+4. `sensor1`: Branch A added `disk2` and modified other elements, Branch B deleted `sensor1` → no direct conflict
+
+Only one semantic conflict on `(disk1, diameterInMM)`
+
+Number of distinct (element, feature) pairs modified on either branch:
+From Branch A: disk2 (all features), disk1 (diameter), caliper1 (pistonDiameter)
+From Branch B: sensor1 (deletion), disk1 (diameter, ventilated), caliper1 (type)
+Unique pairs: disk1(diameter), disk1(ventilated), caliper1(pistonDiameter), caliper1(type), sensor1 (exists)
+
+Total distinct pairs modified: 5
+Semantic conflicts: 1
+
+CD = 1 / 5 = 0.2
+
+### Final JSON:
+```json
+{"branch_a": {"FCS": 2, "ECS": 6, "ECOC": 25, "original": 8, "consequential": 17, "PD": 1},
+ "branch_b": {"FCS": 2, "ECS": 5, "ECOC": 12, "original": 7, "consequential": 5, "PD": 1},
+ "merge_b": {"SCC": 1, "CD": 0.2}}
+```

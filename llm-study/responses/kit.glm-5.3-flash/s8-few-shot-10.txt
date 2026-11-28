@@ -1,0 +1,37 @@
+## Reasoning
+
+**Original changes.** The user performs one atomic change: setting `R1.minDiameterInMM` from 300.0 to 330.0 in `example.requirements`. (Original = 1.)
+
+**Propagation step 1 — requirements2brakesystem.**
+`MinDiskDiameterChanged` fires and `enforceMinDiskDiameter` runs:
+- `disk1`: 320.0 < 330.0 → `disk1.diameterInMM = 330.0` (1 atomic change)
+- `disk2`: 310.0 < 330.0 → `disk2.diameterInMM = 330.0` (1 atomic change)
+
+That is 2 consequential changes in `brakesystem.model`.
+
+**Propagation step 2 — brakesystem2cad.**
+Both disk diameter changes are consequential changes handed back to the CPRs, so `DiskDiameterChanged` fires for each:
+- update of `disk1`'s namespace parameter "Diameter" → 330.0 (1 atomic change)
+- update of `disk2`'s namespace parameter "Diameter" → 330.0 (1 atomic change)
+
+That is 2 more consequential changes in `example.cad`. These CAD `NumericParameter[value]` changes trigger `NumericParameterChanged` in `cad2brakesystem`, but that routine executes without changing anything, so propagation stops.
+
+**Consequential total:** 2 (disk diameters) + 2 (CAD parameters) = 4.
+**ECOC:** 1 + 4 = 5.
+
+**Depth.** The user's edit triggers CPRs whose changes *do* trigger further CPRs (brakesystem2cad), so this is not depth 1; the chain user edit → requirements2brakesystem → brakesystem2cad has length 2. **PD = 2.**
+
+**ECS.** Distinct affected elements:
+1. `R1` (original change)
+2. `disk1` (diameter set)
+3. `disk2` (diameter set)
+4. CAD numeric parameter "Diameter" of `disk1`'s namespace
+5. CAD numeric parameter "Diameter" of `disk2`'s namespace
+
+**ECS = 5.**
+
+**FCS.** Changed files: `example.requirements`, `brakesystem.model`, `example.cad` → **FCS = 3.**
+
+```json
+{"run": {"FCS": 3, "ECS": 5, "ECOC": 5, "original": 1, "consequential": 4, "PD": 2}}
+```

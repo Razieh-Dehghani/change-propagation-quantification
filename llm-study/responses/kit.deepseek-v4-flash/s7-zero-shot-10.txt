@@ -1,0 +1,261 @@
+We need to carefully count atomic changes, consequential changes and depths.
+
+## Branch A
+
+Original changes (user edits):
+
+1. Add new brake disk `disk2` with attributes:
+   - The creation of the element (1 atomic change).
+   - Inserting it into `brakeComponents` of the Brakesystem (1 atomic change).
+   - Setting its attributes: `diameterInMM=310.0`, `thickness=26.0`, `ventilated=false` (but `false` is default for boolean, so it is not a change). `id` is probably set automatically? It says "add a new brake disk disk2" – presumably id is given as string in the task? The task doesn’t specify an id value. Likely setting id is an original change (since id is a String attribute without default empty string? Actually the default for String is empty string, so setting to "disk2" would be a change). We assume `id = "disk2"` is set as part of creation. So:
+     * create element (1)
+     * insert into containment (1)
+     * set id (1)
+     * set diameterInMM (1)
+     * set thickness (1)
+     * ventilated = false is default, so no change.
+   That totals 5 original changes for disk2.
+
+2. Change `caliper1.pistonDiameterInMM` from 54.0 to 58.0 → 1 original change.
+
+3. Change `disk1.diameterInMM` from 320.0 to 345.0 → 1 original change.
+
+Total original = 5 + 1 + 1 = **7**.
+
+Consequential changes triggered by CPRs:
+
+- For insertion of disk2: reaction `BrakeDiskInsertedIntoBrakesystem` triggers `createDiskNamespace`. This routine creates new `Namespace`, `NumericParameter` (diameter), `NumericParameter` (thickness), `BooleanParameter` (ventilated). These are created elements and inserted into containment. We need count atomic changes:
+   - Create namespace (1)
+   - Create diameter parameter (1)
+   - Create thickness parameter (1)
+   - Create ventilated parameter (1)
+   - Set namespace.id = "disk2" (1)
+   - Set diameter.name = "Diameter" (1) – name is originally empty string default, so this is a change.
+   - Set diameter.value = 310.0 (1)
+   - Set thickness.name = "Brake Disk Thickness" (1)
+   - Set thickness.value = 26.0 (1)
+   - Set ventilated.name = "Ventilated" (1)
+   - Set ventilated.value = false (default false? Actually Boolean default is false, so setting false is no change)
+   - Insert diameter into namespace.parameters (1) – containment insertion
+   - Insert thickness into namespace.parameters (1)
+   - Insert ventilated into namespace.parameters (1)
+   - Insert namespace into cadModel.namespaces (1)
+   That sums to: 4 creates + 1 id set + 2 name sets + 2 value sets + 3 parameter inserts + 1 namespace insert = 13 consequential changes for disk2 namespace creation.
+
+- For `caliper1.pistonDiameterInMM` change: reaction `CaliperPistonDiameterChanged` triggers `updateCaliperPistonDiameter`. It finds the namespace and the parameter, sets its value to 58.0. Since the old value in CAD model was 54.0 (from initial state), this is a change → 1 consequential change.
+
+- For `disk1.diameterInMM` change: reaction `DiskDiameterChanged` triggers `updateDiskDiameter`. It sets the diameter parameter value to 345.0 (old value was 320.0) → 1 consequential change.
+
+Total consequential = 13 + 1 + 1 = **15**.
+
+Total ECOC = original + consequential = 7 + 15 = **22**.
+
+ECS: number of distinct model elements affected by at least one atomic change (original or consequential). We need to list affected elements:
+
+Original changes affect: the new disk2 (creation + insert + attributes), caliper1 (attribute change), disk1 (attribute change). That's 3 brake elements (disk2, caliper1, disk1).
+
+Consequential changes affect:
+- New namespace (created)
+- New diameter NumericParameter
+- New thickness NumericParameter
+- New ventilated BooleanParameter
+- The existing namespace for caliper1 (its diameter parameter is modified – the parameter element itself)
+- The existing namespace for disk1 (its diameter parameter modified)
+- Also the existing namespaces and parameters are affected? The changes affect parameters (the NumericParameter elements). So affected elements in CAD: the new namespace + 3 new parameters + the two existing NumericParameters (caliper's piston diameter and disk1's diameter). Also possibly the CAD_Model? The namespace insertion into cadModel.namespaces affects the cadModel element (because insertion into a containment changes the container element). Also the brake system model: inserting disk2 into brakeComponents affects the Brakesystem root element. So we need to count distinct elements:
+
+Brake side elements affected:
+- disk2 (created, inserted, attributes changed)
+- caliper1 (attribute changed)
+- disk1 (attribute changed)
+- Brakesystem root (receives insertion of disk2)
+
+CAD side elements affected:
+- new namespace (created, attributes)
+- new diameter parameter
+- new thickness parameter
+- new ventilated parameter
+- CAD_Model root (receives insertion of namespace)
+- caliper1's namespace? Actually the namespace is not changed directly, but its parameter element is changed. The parameter is an element. So caliper1's namespace is not directly changed? The parameter is contained in it, but the parameter element is changed. So the namespace itself is not changed. Similarly disk1's namespace not changed. The parameters themselves are the changed elements.
+
+So distinct elements: 
+Brake: disk2, caliper1, disk1, Brakesystem (4)
+CAD: new namespace, new diameter parameter, new thickness parameter, new ventilated parameter, CAD_Model, caliper's piston diameter parameter, disk1's diameter parameter (7)
+
+Total = 11.
+
+But check: does the insertion into `namespace.parameters` affect the namespace? Insertion into a containment reference is an atomic change affecting the containing element. So the namespace element is affected by the insertion of each parameter. Yes, so the new namespace is affected (also by id set). Similarly the caliper1's namespace is NOT affected because we only change the parameter's value, not the containment. The parameter is changed, but its container (namespace) not directly. The namespace element itself is not changed. Similarly for disk1.
+
+So the affected elements count: Brake 4, CAD: new namespace (created, id set, 3 insertions), 3 new parameters (each created, name set, value set possibly), CAD_Model (insertion of namespace), caliper's piston diameter parameter (value change), disk1's diameter parameter (value change). That's 1+3+1+2 = 7. Plus Brake 4 = 11. Yes.
+
+So ECS = 11.
+
+PD: Propagation depth. User edits cause CPRs. The initial CPRs run (depth 1) produce consequential changes. Do those consequential changes trigger further CPRs? The consequential changes are in the CAD model (creations, attribute sets, insertions). The only reaction in cad2brakesystem is `NumericParameterChanged` which does nothing (empty routine). So those changes trigger that reaction, but it makes no changes, so depth continues to 2? Actually the rule says: a run in which the user edit triggers CPRs whose changes trigger no further change has depth 1. Here, the user edit triggers CPRs that make changes. Those changes (in CAD) trigger the `NumericParameterChanged` reaction, but it makes no change. So that reaction is triggered at depth 2, and it produces no changes, so no depth 3. So the longest chain is: user edits → CPRs (depth1) → consequential changes → CPRs (depth2) that do nothing. But depth is defined as "length of the longest chain of rule-triggered propagation steps". A step is a set of CPRs triggered by a set of atomic changes. The first step is the reaction to the original user changes – that is depth 1. The second step is the reaction to consequential changes – that is depth 2. Since the second step produces no further changes, the chain stops at depth 2. However, the definition says "A run in which the user edit triggers CPRs whose changes trigger no further change has depth 1." That suggests that if the CPRs' changes trigger no further CPRs, depth is 1. But here the CPRs' changes *do* trigger a CPR (the empty one). So that means we have depth 2. But does the empty reaction count as a propagation step? It is triggered, but does nothing. The depth is the length of the chain of rule-triggered propagation steps. If a rule executes without changing anything, that still counts as a step? The problem says "A CPR may execute without changing anything." So yes, that is a step. So the chain goes: user edits → CPRs (Brakesystem→CAD) make changes → those changes trigger CPRs (CAD→Brakesystem) which make no changes. So depth = 2.
+
+So PD = 2 for branch A.
+
+## Branch B
+
+Original changes (user edits):
+
+1. Delete `sensor1`. Deleting an element consists of:
+   - One atomic change that removes it from its containment reference (1)
+   - One atomic change that deletes the element (1)
+   - Every element contained in the deleted element is deleted by one further atomic change each. Does sensor1 contain any elements? Sensor has attributes only, not containment. So no further.
+   So 2 original changes for deletion.
+
+2. Change `caliper1.type` from "floating" to "fixed" → 1 original change.
+
+3. Change `disk1.diameterInMM` from 320.0 to 300.0 → 1 original change.
+
+4. Change `disk1.ventilated` from true to false → 1 original change.
+
+Total original = 2 + 1 + 1 + 1 = **5**.
+
+Consequential changes:
+
+- Deletion of sensor1 triggers `ABSSensorDeleted` reaction. It retrieves the namespace corresponding to sensor1 and calls `deleteSensorNamespace`. That routine does:
+   - `removeObject(namespace)` – this removes the namespace from its containment (from CAD_Model) and deletes the namespace. But note: removing an object from containment is one atomic change, and deleting the object is another atomic change. Also all contained elements of the namespace (its parameters) are deleted each by one atomic change. The namespace contains two parameters: length and numberOfPins. So:
+   - remove namespace from CAD_Model (1)
+   - delete namespace (1)
+   - delete length parameter (1)
+   - delete numberOfPins parameter (1)
+   - Also `removeCorrespondenceBetween` – does that count as an atomic change? The problem only counts changes to models. Correspondence is in the vsum, not in a model file? Usually correspondence changes are not counted in metrics like ECS/ECOC? The problem defines atomic changes as creating, inserting, deleting elements, assigning attributes. Correspondence is not a model element. So we ignore it.
+   So consequential changes for deletion = 4.
+
+- Change `caliper1.type` triggers `CaliperTypeChanged` reaction. It finds the namespace and sets the StringParameter value to "fixed" (old value was "floating") → 1 consequential change.
+
+- Change `disk1.diameterInMM` triggers `DiskDiameterChanged` reaction → sets diameter value to 300.0 (old 320.0) → 1 consequential change.
+
+- Change `disk1.ventilated` triggers `DiskVentilatedChanged` reaction → sets ventilated value to false (old value was true) → 1 consequential change.
+
+Total consequential = 4 + 1 + 1 + 1 = **7**.
+
+Total ECOC = 5 + 7 = **12**.
+
+ECS: distinct elements affected.
+
+Original changes affect: sensor1 (deletion), caliper1 (type change), disk1 (diameter and ventilated changes). The deletion also affects the Brakesystem root? The removal from containment affects the Brakesystem (the container). So Brakesystem is affected. Also disk1 is affected twice, but still one element.
+
+Consequential changes affect: the namespace corresponding to sensor1 (removed), its two parameters (deleted), and the CAD_Model (removal from containment affects it), plus the namespace for caliper1? No, only the parameter inside it is changed (caliper type parameter). Similarly the namespace for disk1? The two parameters (diameter and ventilated) are changed. So affected elements:
+- Brake side: sensor1, caliper1, disk1, Brakesystem (4)
+- CAD side: sensor1's namespace, sensor1's length parameter, sensor1's numberOfPins parameter, CAD_Model (for removal), caliper1's type StringParameter, disk1's diameter NumericParameter, disk1's ventilated BooleanParameter. That's 7 CAD elements.
+
+Total = 11.
+
+Wait: the removal of namespace from CAD_Model is an atomic change affecting CAD_Model. The deletion of namespace is another atomic change affecting the namespace. But are those distinct elements? Yes.
+
+So ECS = 11.
+
+PD: User edits (5 original changes) trigger CPRs:
+- Deletion triggers ABSSensorDeleted (consequential changes in CAD)
+- Type change triggers CaliperTypeChanged
+- Diameter change triggers DiskDiameterChanged
+- Ventilated change triggers DiskVentilatedChanged
+
+These consequential changes are in CAD. They trigger the `NumericParameterChanged` reaction? But note: the deletion of the namespace does not change any NumericParameter value, it deletes the parameters. The `NumericParameterChanged` is only on attribute `value` replacement. Deleting parameters does not trigger that. The changes to the caliper type are on StringParameter, not NumericParameter. The changes to disk1 diameter and ventilated are on NumericParameter value and BooleanParameter value respectively. The `NumericParameterChanged` fires for the diameter value change (NumericParameter). The BooleanParameter value change does not match `NumericParameterChanged`. So only the diameter value change triggers the empty CPR. That is a depth-2 step. After that, no further changes. So PD = 2.
+
+So branch B: FCS? FCS is number of distinct model files that contain a changed element. Both branches: The BrakeSystem model file changes (original changes) and the CAD model file changes (consequential changes). So FCS = 2 for both.
+
+So branch A: FCS=2, ECS=11, ECOC=22, original=7, consequential=15, PD=2.
+Branch B: FCS=2, ECS=11, ECOC=12, original=5, consequential=7, PD=2.
+
+## Merge metrics
+
+Main branch after merging A contains: initial state + A's changes. Branch B is based on initial state. When merging B into main (which now has A), we compare the two branches relative to their common ancestor (initial state).
+
+For SCC (semantic conflicts): We look at (element, feature) pairs that were modified on both branches to different values.
+
+Common ancestor state:
+- sensor1: lengthInMM=42.5, numberOfPins=4
+- caliper1: pistonDiameterInMM=54.0, type="floating"
+- disk1: diameterInMM=320.0, thickness=28.0, ventilated=true
+- Also disk1 has other attributes but not changed.
+
+Branch A changes:
+- Added disk2 (new element, not in ancestor)
+- caliper1.pistonDiameterInMM: 54.0 -> 58.0
+- disk1.diameterInMM: 320.0 -> 345.0
+
+Branch B changes:
+- Deleted sensor1 (no conflict with A because A didn't touch sensor1)
+- caliper1.type: "floating" -> "fixed"
+- disk1.diameterInMM: 320.0 -> 300.0
+- disk1.ventilated: true -> false
+
+Now we look for common (element, feature) pairs modified on both branches.
+
+- caliper1: A changed pistonDiameterInMM, B changed type → different features, no conflict.
+- disk1: A changed diameterInMM, B changed diameterInMM. Both changed the same feature to different values (345.0 vs 300.0) → conflict on (disk1, diameterInMM). 
+- disk1: A did not change ventilated, B changed ventilated → no conflict.
+- sensor1: only B changed (deleted), A didn't → no conflict.
+- disk2: only A added, B didn't.
+
+So there is exactly 1 conflict.
+
+Now CD = conflicts / number of distinct (element, feature) pairs modified on either branch.
+
+We need to count distinct (element, feature) pairs modified on either branch.
+
+For branch A:
+- (disk2, id?) Actually disk2 creation includes setting attributes, but the creation of the element itself is not a feature modification? The metric says "changed this feature of this element". For a new element, we consider its attributes? It says "modified on either of the two branches" – but typically conflicts are only on existing elements. However, the definition of CD mentions "distinct (element, feature) pairs modified on either branch". For new elements, the features are set. But conflicts can only occur on pairs that exist on both branches? The definition says "Two branches are in conflict on an (element, feature) pair if both changed this feature of this element to different values." Since disk2 doesn't exist in both branches, it can't be a conflict. But for CD denominator we need all modified pairs on either branch. Usually we count only pairs that exist in the ancestor? The problem statement: "distinct (element, feature) pairs modified on either of the two branches." That would include new elements' attributes. But then CD could be inflated. However, it's ambiguous. Typically in such metrics, we consider only elements that exist in the common ancestor? But the definition says "modified on either branch" – that includes new elements too. Let's think: If we include new elements, CD becomes 1 / (many) which might be small. But typical definition of CD for merge conflicts is number of conflicts divided by number of modified pairs that are common to both? Actually the given definition: "number of conflicts divided by the number of distinct (element, feature) pairs modified on either of the two branches." That explicitly includes all modifications on either branch. So we should count all.
+
+Let's count distinct (element, feature) pairs modified on either branch.
+
+We need to consider only attribute changes? Insertions/deletions are not feature modifications. So we consider attribute assignments. Also new elements have attributes set.
+
+Branch A modifications:
+- disk2: id (assumed set), diameterInMM, brakeDiskThicknessInMM (ventilated false default not a change) – so 3 features.
+- caliper1: pistonDiameterInMM – 1 feature.
+- disk1: diameterInMM – 1 feature.
+Total from A: 5 features.
+
+Branch B modifications:
+- sensor1: deletion is not a feature change, but deletion of element is not an attribute change. However, does deletion count as modification of features? No, deletion of element is not a feature modification. So sensor1 no features.
+- caliper1: type – 1 feature.
+- disk1: diameterInMM – 1 feature.
+- disk1: ventilated – 1 feature.
+Total from B: 3 features.
+
+But note: (disk1, diameterInMM) appears on both branches, that's the same pair. So distinct pairs across both branches: 
+- (disk2, id), (disk2, diameterInMM), (disk2, brakeDiskThicknessInMM) – from A
+- (caliper1, pistonDiameterInMM) – from A
+- (disk1, diameterInMM) – from A and B (same pair)
+- (caliper1, type) – from B
+- (disk1, ventilated) – from B
+
+That's 3+1+1+1+1 = 7 distinct pairs.
+
+But we need to be careful: (disk1, diameterInMM) is one pair, counted once. So total = 7.
+
+CD = 1 / 7 ≈ 0.142857... but given as a value between 0 and 1, we can express as 0.142857... maybe round to 0.1429? The JSON expects a number. Usually we can give the fraction exactly as 1/7 = 0.142857... but JSON doesn't allow fractions. We'll give a decimal, possibly with limited precision. The instruction says "Estimate" – we can give 1/7 ≈ 0.1429 or 0.142857. Let's use 0.142857.
+
+However, there is another interpretation: Maybe we should only count pairs that exist in the common ancestor and are modified on either branch. In that case, we would exclude disk2's attributes because disk2 didn't exist in ancestor. So the distinct pairs on existing elements: 
+- caliper1: pistonDiameterInMM (A), type (B) → 2 pairs
+- disk1: diameterInMM (both), ventilated (B) → 2 pairs
+Total = 4 pairs. Then CD = 1/4 = 0.25.
+
+Which interpretation is correct? The definition says "distinct (element, feature) pairs modified on either of the two branches" – it does not say "existing in the ancestor". Typically in version control, a "pair" refers to an element and its feature. If an element is newly created in one branch, that feature is modified on that branch. So it counts. But then CD would be 1/7. But often in conflict metrics, only pairs that exist in both branches are considered, because otherwise new elements would inflate denominator. However, the problem statement explicitly gives this definition, so we should follow it literally. The user task says "estimate ... by reasoning about the models and the rules". It does not give any hint to exclude new elements. So I think we should include all modified pairs.
+
+But note: the deletion of sensor1 – does deletion count as modifying a feature? No, deletion is not an attribute change. So sensor1 has no modified features. That is fine.
+
+So SCC=1, CD = 1/7 ≈ 0.142857.
+
+So final answer:
+
+Branch A: FCS=2, ECS=11, ECOC=22, original=7, consequential=15, PD=2
+Branch B: FCS=2, ECS=11, ECOC=12, original=5, consequential=7, PD=2
+Merge: SCC=1, CD=1/7 ≈ 0.142857
+
+Let's double-check ECS for branch A: We counted 11 elements. Let's verify if Brakesystem root is counted as affected element. Yes, insertion of disk2 into containment affects the root element. Also CAD_Model is affected by insertion of namespace. So both roots are affected. We have 4 brake elements (disk2, caliper1, disk1, Brakesystem) and 7 CAD elements (new namespace, 3 new parameters, CAD_Model, caliper's piston parameter, disk1's diameter parameter). That seems correct.
+
+For branch B: 4 brake elements (sensor1, caliper1, disk1, Brakesystem) – sensor1 deleted, caliper1 changed, disk1 changed, Brakesystem root affected by removal of sensor1. CAD: sensor1's namespace, its 2 parameters, CAD_Model (removal), caliper type parameter, disk1 diameter parameter, disk1 ventilated parameter = 7. Total 11.
+
+All good.
+
+Now output JSON. Use CD as 0.142857 (or 0.1429). I'll use 0.142857.
+
+```json
+{"branch_a": {"FCS": 2, "ECS": 11, "ECOC": 22, "original": 7, "consequential": 15, "PD": 2},
+ "branch_b": {"FCS": 2, "ECS": 11, "ECOC": 12, "original": 5, "consequential": 7, "PD": 2},
+ "merge_b": {"SCC": 1, "CD": 0.142857}}
+```

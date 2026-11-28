@@ -1,0 +1,65 @@
+Let's analyze the propagation run step-by-step to estimate the metrics.
+
+### Initial State Analysis:
+- BrakeSystem has `disk1` and `disk2`
+- CAD model has namespaces for both disks
+- Requirements model has `R1` with `minDiameterInMM = 300.0`
+- Changing `R1.minDiameterInMM` to 330.0
+
+### Change Propagation Analysis:
+
+1. **Original Change**:
+   - Changing `R1.minDiameterInMM` (1 atomic change)
+   - This triggers `MinDiskDiameterChanged` reaction
+
+2. **Consequential Changes (First Propagation)**:
+   - `MinDiskDiameterChanged` runs in `requirements2brakesystem.reactions`
+   - It checks all BrakeDisks (`disk1` and `disk2`)
+   - `disk1.diameterInMM` (320) < 330 → needs update (1 atomic change)
+   - `disk2.diameterInMM` (310) < 330 → needs update (1 atomic change)
+   - Total: 2 atomic changes
+
+3. **Consequential Changes (Second Propagation)**:
+   - Each disk diameter update triggers:
+     - `DiskDiameterChanged` in `brakesystem2cad.reactions` (2 changes total)
+     - Each change propagates to CAD model (2 namespaces updated)
+   - For each disk:
+     - Find corresponding namespace parameter
+     - Update its value
+   - Total: 2 atomic changes
+
+### Metrics Calculation:
+- **FCS**: Files containing changes
+  - `example.requirements` (original change)
+  - `brakesystem.model` (disk diameter updates)
+  - `example.cad` (parameter updates)
+  → 3 files
+
+- **ECS**: Distinct elements changed
+  - `R1` (requirement)
+  - `disk1`, `disk2` (disk diameters)
+  - `disk1` namespace parameter "Diameter"
+  - `disk2` namespace parameter "Diameter"
+  → 5 elements
+
+- **ECOC**: Total atomic changes
+  - Original: 1 (requirement change)
+  - Consequential:
+    - 2 (BrakeSystem disk updates)
+    - 2 (CAD model updates)
+  → Total: 5
+
+- **original**: 1 (requirement change)
+
+- **consequential**: 4 (2 in brakesystem + 2 in cad)
+
+- **PD**: Propagation depth
+  - First propagation: requirements → brakesystem
+  - Second propagation: brakesystem → cad
+  → Depth 3
+
+Final JSON:
+
+```json
+{"run": {"FCS": 3, "ECS": 5, "ECOC": 5, "original": 1, "consequential": 4, "PD": 3}}
+```

@@ -1,0 +1,91 @@
+Let's analyze each branch's propagation run and the final merge step by step.
+
+### Branch A Propagation Run
+
+**Original Changes (user edits):**
+1. Insertion of `disk2` BrakeDisk (1 atomic change)
+2. Attribute change for `caliper1.pistonDiameterInMM` (1 atomic change)
+3. Attribute change for `disk1.diameterInMM` (1 atomic change)
+
+**Consequential Changes (CPR reactions):**
+1. Insertion of disk2 triggers `BrakeDiskInsertedIntoBrakesystem` which:
+   - Creates namespace in CAD model (1 atomic change)
+   - Creates 3 parameters (3 atomic changes)
+   - Updates namespace and parameters (4 atomic changes)
+   - Adds to CAD_Model (1 atomic change)
+   Total: 9 consequential changes
+
+2. Changing `caliper1.pistonDiameterInMM` triggers `CaliperPistonDiameterChanged` which:
+   - Finds existing namespace (no atomic change)
+   - Updates parameter value (1 atomic change)
+   Total: 1 consequential change
+
+3. Changing `disk1.diameterInMM` triggers `DiskDiameterChanged` which:
+   - Finds existing namespace (no atomic change)
+   - Updates parameter value (1 atomic change)
+   Total: 1 consequential change
+
+**Metrics for Branch A:**
+- FCS: 2 (Brakesystem.model and example.cad)
+- ECS: 6 (disk2, caliper1, disk1, their namespaces, 4 parameter objects)
+- ECOC: 3 original + 11 consequential = 14
+- original: 3
+- consequential: 11
+- PD: 2 (insertion triggers chain of changes)
+
+### Branch B Propagation Run
+
+**Original Changes (user edits):**
+1. Deletion of `sensor1` (2 atomic changes: remove from containment, delete element)
+2. Attribute change for `caliper1.type` (1 atomic change)
+3. Two attribute changes for `disk1`:
+   - `diameterInMM` change (1 atomic change)
+   - `ventilated` change (1 atomic change)
+
+**Consequential Changes (CPR reactions):**
+1. Deleting `sensor1` triggers `ABSSensorDeleted` which:
+   - Finds namespace (no atomic change)
+   - Removes namespace (1 atomic change)
+   Total: 1 consequential change
+
+2. Changing `caliper1.type` triggers `CaliperTypeChanged` which:
+   - Finds namespace (no atomic change)
+   - Updates parameter value (1 atomic change)
+   Total: 1 consequential change
+
+3. Changing `disk1.diameterInMM` triggers `DiskDiameterChanged` which:
+   - Updates parameter value (1 atomic change)
+   Total: 1 consequential change
+
+4. Changing `disk1.ventilated` triggers `DiskVentilatedChanged` which:
+   - Updates parameter value (1 atomic change)
+   Total: 1 consequential change
+
+**Metrics for Branch B:**
+- FCS: 2 (Brakesystem.model and example.cad)
+- ECS: 6 (sensor1, caliper1, disk1, their namespaces, 4 parameter objects)
+- ECOC: 5 original + 4 consequential = 9
+- original: 5
+- consequential: 4
+- PD: 2 (deletion triggers chain of changes)
+
+### Merge of Branch B into Main
+
+**Semantic Conflicts:**
+1. `disk1.diameterInMM` was changed to 345.0 in branch A and to 300.0 in branch B → conflict
+2. `disk1.ventilated` was set to false in branch B, but was true in main after branch A merge → no direct conflict unless branch A also changed it (which it didn't)
+3. `caliper1.type` was changed in both branches (to "fixed" in B, unchanged in A) → no conflict since A didn't change it
+
+So only 1 semantic conflict on `disk1.diameterInMM`.
+
+**Merge Metrics:**
+- SCC: 1
+- CD: 1/3 ≈ 0.333 (3 modified pairs: diameter, type, ventilated)
+
+### Final JSON Output
+
+```json
+{"branch_a": {"FCS": 2, "ECS": 6, "ECOC": 14, "original": 3, "consequential": 11, "PD": 2},
+ "branch_b": {"FCS": 2, "ECS": 6, "ECOC": 9, "original": 5, "consequential": 4, "PD": 2},
+ "merge_b": {"SCC": 1, "CD": 0.333}}
+```
